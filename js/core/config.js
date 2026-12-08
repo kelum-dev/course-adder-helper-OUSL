@@ -1,0 +1,93 @@
+/**
+ * Static configuration: course schema, lookup tables and app constants.
+ * Everything that describes *what* a course is lives here, so the UI
+ * (forms, tables, modal) can be generated from it instead of hand-written.
+ */
+
+export const PREDEFINED_DB_URL = 'data/courses-db.json';
+export const DEFAULT_TARGET_CREDITS = 125;
+
+/** Course type code (3rd character of the course code) → category name. */
+export const TYPE_CODES = Object.freeze({
+  X: 'Engineering',
+  Y: 'Engineering Projects',
+  Z: 'Mathematics',
+  I: 'Industrial',
+  M: 'Management',
+  J: 'General',
+  W: 'Industrial Placement',
+  E: 'English',
+  R: 'Research',
+});
+
+/** OUSL grade → Grade Point Value (GPV). Order matters: best first. */
+export const GRADE_POINTS = Object.freeze({
+  'A+': 4.0, 'A': 4.0, 'A-': 3.7,
+  'B+': 3.3, 'B': 3.0, 'B-': 2.7,
+  'C+': 2.3, 'C': 2.0, 'C-': 1.7,
+  'D+': 1.3, 'D': 1.0, 'E': 0.0,
+});
+
+export const GRADES = Object.keys(GRADE_POINTS);
+
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/**
+ * Course schema. Each field drives the add form, the edit modal and the
+ * inline-editable tables.
+ *   key      – property name used in the JSON file
+ *   control  – 'text' | 'number' | 'select'
+ *   options  – for selects: plain values or { value, label }
+ *   numeric  – stored as a number in the exported JSON
+ *   hidden   – not shown in the tables; editable via the "Edit" modal
+ */
+export const COURSE_FIELDS = [
+  { key: 'course-code',      label: 'Course Code',      control: 'text', placeholder: 'e.g. EEX3345', required: true },
+  { key: 'name',             label: 'Course Name',      control: 'text', placeholder: 'e.g. Data Science', required: true },
+  { key: 'level',            label: 'Level',            control: 'select', options: range(3, 6), numeric: true },
+  { key: 'type',             label: 'Type',             control: 'select',
+    options: Object.entries(TYPE_CODES).map(([value, name]) => ({ value, label: `${value} – ${name}` })) },
+  { key: 'category',         label: 'Category',         control: 'select', options: Object.values(TYPE_CODES) },
+  { key: 'credit',           label: 'Credit',           control: 'select', options: range(1, 6), numeric: true },
+  { key: 'semester',         label: 'Semester',         control: 'select', options: range(1, 8), numeric: true },
+  { key: 'status',           label: 'Status',           control: 'select', options: ['Ongoing', 'Completed', 'Drop'] },
+  { key: 'duration',         label: 'Duration',         control: 'select', options: ['1 Semester', '2 Semester'] },
+  { key: 'grade',            label: 'Grade',            control: 'select', options: GRADES },
+  { key: 'year-taken',       label: 'Year Taken',       control: 'number', placeholder: 'e.g. 2024', numeric: true },
+  { key: 'is-gpa-included',  label: 'GPA Included',     control: 'select', options: ['Yes', 'No'] },
+  { key: 'course-type',      label: 'Course Type',      control: 'select', options: ['Compulsory', 'Elective'] },
+  { key: 'converted-level',  label: 'Converted Level',  control: 'text', placeholder: 'Optional', hidden: true },
+  { key: 'converted-credit', label: 'Converted Credit', control: 'text', placeholder: 'Optional', hidden: true },
+];
+
+export const FIELD_BY_KEY = Object.fromEntries(COURSE_FIELDS.map(f => [f.key, f]));
+
+/** Columns shown in the registered / queue tables. */
+export const TABLE_FIELDS = COURSE_FIELDS.filter(f => !f.hidden);
+
+/** A row is highlighted as "missing" if any of these are empty. */
+export const CRITICAL_FIELDS = ['course-code', 'name', 'level', 'credit', 'status'];
+
+/** Fields checked by the "Empty / Missing Properties" report. */
+export const REPORTED_FIELDS = [
+  'level', 'type', 'credit', 'semester', 'duration', 'category',
+  'year-taken', 'course-code', 'grade', 'status',
+];
+
+/**
+ * Alternative key spellings accepted in uploaded JSON, keyed by the
+ * key lower-cased with '-', '_' and spaces removed.
+ */
+export const KEY_ALIASES = Object.freeze({
+  code: 'course-code',
+  coursecode: 'course-code',
+  coursename: 'name',
+  title: 'name',
+  year: 'year-taken',
+  yeartaken: 'year-taken',
+  gpaincluded: 'is-gpa-included',
+  isgpaincluded: 'is-gpa-included',
+  coursetype: 'course-type',
+  convertedlevel: 'converted-level',
+  convertedcredit: 'converted-credit',
+});

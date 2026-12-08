@@ -1,0 +1,225 @@
+/**
+ * "Statistics" tab. Everything here is derived from the registered
+ * courses and re-rendered whenever they change.
+ */
+import {
+  DEFAULT_TARGET_CREDITS, FIELD_BY_KEY, GRADES, GRADE_POINTS, REPORTED_FIELDS, TABLE_FIELDS, TYPE_CODES,
+} from '../core/config.js';
+import { courseLabel, missingFields } from '../core/course.js';
+import { calculateGPA, formatGPA, gpaExclusionReason } from '../core/gpa.js';
+import * as store from '../core/store.js';
+import { groupBy, naturalCompare, percent, sumCredits, uniqueSorted } from '../utils/collections.js';
+import { $, cell, escHtml } from '../utils/dom.js';
+
+const registered = () => store.getCourses(store.SOURCES.REGISTERED);
+const byStatus = (courses, status) => courses.filter(c => c.status === status);
+
+/* ── Small rendering helpers ───────────────────────── */
+
+const thead = headings => `<thead><tr>${headings.map(h => `<th>${h}</th>`).join('')}</tr></thead>`;
+
+function setTable(id, headings, rows, emptyText = 'No data') {
+  $(id).innerHTML = rows.length
+    ? `${thead(headings)}<tbody>${rows.join('')}</tbody>`
+    : `<tbody><tr><td class="empty-cell">${emptyText}</td></tr></tbody>`;
+}
+
+/** Course codes, with the full name on hover. */
+const courseList = list => `<small>${list.map(c =>
+  `<span title="${escHtml(courseLabel(c))}">${escHtml(c['course-code'] || c.name || '?')}</span>`).join(', ')}</small>`;
+
+/**
+ * Generic "group | total | [credits] | courses" table used by the
+ * category, level, grade, course-type and GPA-inclusion breakdowns.
+ */
+function renderGroupTable(id, { heading, keyFn, sort, formatKey = cell, withCredits = true }) {
+  let groups = [...groupBy(registered(), keyFn)];
+  if (sort) groups = groups.sort(([a], [b]) => sort(a, b));
+  const rows = groups.map(([key, list]) => `<tr>
+      <td>${formatKey(key)}</td>
+      <td>${list.length}</td>
+      ${withCredits ? `<td>${sumCredits(list)}</td>` : ''}
+      <td>${courseList(list)}</td>
+    </tr>`);
+  setTable(id, [heading, 'Total', ...(withCredits ? ['Credits'] : []), 'Courses'], rows);
+}
+
+/* ── Sections ──────────────────────────────────────── */
+
+function renderProgress(courses) {
+  const target = Number($('totalCreditsTarget').value) || DEFAULT_TARGET_CREDITS;
+  const completed = sumCredits(byStatus(courses, 'Completed'));
+  const ongoing = sumCredits(byStatus(courses, 'Ongoing'));
+  const remaining = Math.max(0, target - completed - ongoing);
+
+  $('progressText').textContent =
+    `${completed} completed + ${ongoing} ongoing = ${completed + ongoing} / ${target} (${remaining} remaining)`;
+
+  const setSegment = (id, credits, width) => {
+    $(id).style.width = `${width}%`;
+    $(id).textContent = credits > 0 ? credits : '';
+  };
+  setSegment('progCompleted', completed, percent(completed, target));
+  setSegment('progOngoing', ongoing, percent(Math.min(ongoing, Math.max(0, target - completed)), target));
+  $('progressBar').setAttribute('aria-valuenow', String(completed + ongoing));
+  $('progressBar').setAttribute('aria-valuemax', String(target));
+}
+
+function renderSummary(courses) {
+  const completed = byStatus(courses, 'Completed');
+  const ongoing = byStatus(courses, 'Ongoing');
+  const cards = [
+    ['Total Courses', courses.length, ''],
+    ['Completed', completed.length, 'success'],
+    ['Ongoing', ongoing.length, 'warn'],
+    ['Dropped', byStatus(courses, 'Drop').length, 'danger'],
+    ['Completed Credits', sumCredits(completed), 'success'],
+    ['Ongoing Credits', sumCredits(ongoing), 'warn'],
+    ['GPA-Included Credits', sumCredits(courses.filter(c => c['is-gpa-included'] === 'Yes')), ''],
+  ];
+  $('summaryStats').innerHTML = cards.map(([label, value, cls]) => `
+    <div class="stat-card ${cls}">
+      <div class="stat-val">${value}</div>
+      <div class="stat-lbl">${label}</div>
+    </div>`).join('');
+}
+
+function renderGPA(courses) {
+  const realGPA = calculateGPA(courses.filter(c => c['is-gpa-included'] === 'Yes'));
+  const overallGPA = calculateGPA(courses);
+  const gradePoints = Object.entries(GRADE_POINTS).map(([g, p]) => `${g}=${p.toFixed(1)}`).join(', ');
+
+  $('gpaRow').innerHTML = `
+    <div class="gpa-box">
+      <div class="gpa-val">${formatGPA(realGPA)}</div>
+      <div class="gpa-lbl">Real GPA (GPA-included only)</div>
+    </div>
+    <div class="gpa-box accent">
+      <div class="gpa-val">${formatGPA(overallGPA)}</div>
+      <div class="gpa-lbl">Overall GPA (all graded)</div>
+    </div>
+    <div class="gpa-formula">
+      <strong>GPA</strong> = Σ(GPV × Credit) / Σ(Credit)<br>${gradePoints}
+    </div>`;
+
+  const excluded = courses
+    .map(c => ({ course: c, reason: gpaExclusionReason(c) }))
+    .filter(x => x.reason);
+  $('gpaExcluded').innerHTML = excluded.length === 0 ? '' : `
+    <h3>⚠️ Excluded from GPA (${excluded.length})</h3>
+    <ul>${excluded.map(x => `<li>${escHtml(courseLabel(x.course))} – ${escHtml(x.reason)}</li>`).join('')}</ul>`;
+}
+
+function renderStatusTable(courses) {
+  const rows = [...groupBy(courses, c => c.status || 'Unknown')].map(([status, list]) =>
+    `<tr><td>${escHtml(status)}</td><td>${list.length}</td><td>${sumCredits(list)}</td></tr>`);
+  setTable('statusTable', ['Status', 'Courses', 'Credits'], rows);
+}
+
+function renderOngoingTable(courses) {
+  const rows = byStatus(courses, 'Ongoing').map(c => `<tr>
+      <td>${escHtml(courseLabel(c))}</td><td>${cell(c.level)}</td><td>${cell(c.semester)}</td>
+      <td>${cell(c.credit)}</td><td>${cell(c.type)}</td><td>${cell(c.category)}</td>
+    </tr>`);
+  setTable('ongoingTable', ['Course', 'Level', 'Sem', 'Credits', 'Type', 'Category'], rows, 'No ongoing courses');
+}
+
+function renderMissingTable(courses) {
+  const rows = courses
+    .map(c => ({ course: c, missing: missingFields(c, REPORTED_FIELDS) }))
+    .filter(x => x.missing.length > 0)
+    .map(({ course: c, missing }) => `<tr class="hl-missing">
+        <td>${escHtml(courseLabel(c))}</td>
+        ${REPORTED_FIELDS.map(k => `<td>${cell(c[k])}</td>`).join('')}
+        <td>${missing.map(k => escHtml(FIELD_BY_KEY[k].label)).join(' · ')}</td>
+      </tr>`);
+  const headings = ['Course', ...REPORTED_FIELDS.map(k => escHtml(FIELD_BY_KEY[k].label)), 'Missing'];
+  $('missingTable').innerHTML = rows.length
+    ? `${thead(headings)}<tbody>${rows.join('')}</tbody>`
+    : '<tbody><tr><td class="empty-cell ok">✅ No missing properties!</td></tr></tbody>';
+}
+
+function populateYearFilter(courses) {
+  const select = $('yearSelect');
+  const current = select.value;
+  const years = uniqueSorted(courses.map(c => c['year-taken']));
+  select.innerHTML = '<option value="">– All Years –</option>' + years
+    .map(y => `<option value="${escHtml(y)}"${String(y) === current ? ' selected' : ''}>${escHtml(y)}</option>`)
+    .join('');
+}
+
+function renderYearTable() {
+  const year = $('yearSelect').value;
+  const courses = registered().filter(c => !year || String(c['year-taken']) === year);
+  const rows = courses.map(c => `<tr>
+      <td>${escHtml(courseLabel(c))}</td><td>${cell(c['year-taken'])}</td><td>${cell(c.semester)}</td>
+      <td>${cell(c.credit)}</td><td>${cell(c.status)}</td>
+    </tr>`);
+  setTable('yearTable', ['Course', 'Year', 'Sem', 'Credits', 'Status'], rows, 'No courses for this year');
+}
+
+function renderInventory(courses) {
+  const MAX_VALUES = 8;
+  const rows = TABLE_FIELDS.filter(f => f.key !== 'name').map(field => {
+    const used = courses.filter(c => !missingFields(c, [field.key]).length).length;
+    const values = uniqueSorted(courses.map(c => c[field.key]));
+    const shown = values.slice(0, MAX_VALUES).join(', ') + (values.length > MAX_VALUES ? ' …' : '');
+    return `<tr><td>${escHtml(field.label)}</td><td>${used} / ${courses.length}</td><td><small>${escHtml(shown)}</small></td></tr>`;
+  });
+  setTable('inventoryTable', ['Property', 'Used in', 'Unique values'], rows);
+}
+
+/* ── Public ────────────────────────────────────────── */
+
+export function renderStats() {
+  const courses = registered();
+  $('statsEmpty').hidden = courses.length > 0;
+  $('statsContent').hidden = courses.length === 0;
+  if (courses.length === 0) return;
+
+  renderProgress(courses);
+  renderSummary(courses);
+  renderGPA(courses);
+  renderStatusTable(courses);
+  renderOngoingTable(courses);
+
+  const gradeOrder = [...GRADES, '–'];
+  renderGroupTable('categoryTable', {
+    heading: 'Category',
+    keyFn: c => c.type || 'Unknown',
+    sort: (a, b) => a.localeCompare(b),
+    formatKey: t => `<span class="badge badge-blue">${escHtml(t)}</span> ${escHtml(TYPE_CODES[t] ?? '')}`,
+  });
+  renderGroupTable('levelTable', { heading: 'Level', keyFn: c => c.level || 'Unknown', sort: naturalCompare });
+  renderGroupTable('gradeTable', {
+    heading: 'Grade',
+    keyFn: c => c.grade || '–',
+    sort: (a, b) => gradeOrder.indexOf(a) - gradeOrder.indexOf(b),
+    formatKey: g => `<strong>${escHtml(g)}</strong>`,
+    withCredits: false,
+  });
+  renderGroupTable('courseTypeTable', { heading: 'Course Type', keyFn: c => c['course-type'] || 'Unknown', withCredits: false });
+  renderGroupTable('gpaIncTable', {
+    heading: 'GPA Included',
+    keyFn: c => c['is-gpa-included'] || 'Unknown',
+    formatKey: v => ({ Yes: '✅ Yes', No: '❌ No' })[v] ?? escHtml(v),
+    withCredits: false,
+  });
+
+  renderMissingTable(courses);
+  renderInventory(courses);
+  populateYearFilter(courses);
+  renderYearTable();
+}
+
+export function initStatsView() {
+  $('totalCreditsTarget').value = DEFAULT_TARGET_CREDITS;
+  $('totalCreditsDefault').textContent = `(default: ${DEFAULT_TARGET_CREDITS})`;
+  $('totalCreditsTarget').addEventListener('input', () => renderProgress(registered()));
+  $('yearSelect').addEventListener('change', renderYearTable);
+
+  store.subscribe(source => {
+    if (source === store.SOURCES.REGISTERED) renderStats();
+  });
+  renderStats();
+}

@@ -4,1899 +4,239 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Course Adder Helper – OUSL</title>
-  <style>
-    /* ═══════════════════════════════════════════════════
-       DESIGN TOKENS
-    ═══════════════════════════════════════════════════ */
-    :root {
-      --clr-bg:         #f0f4f8;
-      --clr-surface:    #ffffff;
-      --clr-surface-2:  #f8fafc;
-      --clr-border:     #d1dce9;
-      --clr-primary:    #3b6fa0;
-      --clr-primary-dk: #2a5178;
-      --clr-primary-lt: #e8f0fa;
-      --clr-accent:     #5b8dd9;
-      --clr-success:    #2a9d6b;
-      --clr-warn:       #e07b39;
-      --clr-danger:     #c0392b;
-      --clr-muted:      #6b7f96;
-      --clr-text:       #1e2d3d;
-      --clr-text-lt:    #4a5e72;
-
-      --clr-hl-miss:    #fff3cd;   /* missing value row */
-      --clr-hl-miss-b:  #ffc107;
-      --clr-hl-conv:    #d4edda;   /* has converted level/credit */
-      --clr-hl-conv-b:  #28a745;
-
-      --radius:   10px;
-      --radius-sm: 6px;
-      --shadow:   0 2px 10px rgba(0,0,0,.08);
-      --shadow-lg:0 4px 20px rgba(0,0,0,.12);
-
-      --font: 'Inter', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-      --transition: .18s ease;
-    }
-
-    /* ═══════════════════════════════════════════════════
-       RESET & BASE
-    ═══════════════════════════════════════════════════ */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-
-    body {
-      font-family: var(--font);
-      background: var(--clr-bg);
-      color: var(--clr-text);
-      font-size: 14px;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-
-    /* ═══════════════════════════════════════════════════
-       TYPOGRAPHY
-    ═══════════════════════════════════════════════════ */
-    h1 { font-size: 1.5rem; font-weight: 700; }
-    h2 { font-size: 1.1rem; font-weight: 600; color: var(--clr-primary); }
-    h3 { font-size: .95rem; font-weight: 600; color: var(--clr-text-lt); letter-spacing: .02em; text-transform: uppercase; }
-
-    /* ═══════════════════════════════════════════════════
-       LAYOUT
-    ═══════════════════════════════════════════════════ */
-    .app-header {
-      background: var(--clr-primary);
-      color: #fff;
-      padding: 1rem 2rem;
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      box-shadow: var(--shadow-lg);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-    .app-header .logo { font-size: 1.8rem; }
-    .app-header h1 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
-    .app-header p  { font-size: .8rem; opacity: .8; }
-
-    .nav-tabs {
-      display: flex;
-      gap: 4px;
-      background: var(--clr-surface);
-      border-bottom: 2px solid var(--clr-border);
-      padding: 0 1.5rem;
-      overflow-x: auto;
-    }
-    .nav-tabs button {
-      padding: .6rem 1.2rem;
-      border: none;
-      background: none;
-      cursor: pointer;
-      font-size: .85rem;
-      font-weight: 500;
-      color: var(--clr-muted);
-      border-bottom: 2px solid transparent;
-      margin-bottom: -2px;
-      transition: color var(--transition), border-color var(--transition);
-      white-space: nowrap;
-    }
-    .nav-tabs button:hover  { color: var(--clr-primary); }
-    .nav-tabs button.active { color: var(--clr-primary); border-color: var(--clr-primary); }
-
-    .main-content { padding: 1.5rem; max-width: 1600px; margin: 0 auto; }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-
-    /* ═══════════════════════════════════════════════════
-       CARDS / PANELS
-    ═══════════════════════════════════════════════════ */
-    .card {
-      background: var(--clr-surface);
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      margin-bottom: 1.5rem;
-      overflow: hidden;
-    }
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: .9rem 1.25rem;
-      border-bottom: 1px solid var(--clr-border);
-      background: var(--clr-surface-2);
-      flex-wrap: wrap;
-      gap: .5rem;
-    }
-    .card-header h2 { margin: 0; }
-    .card-body { padding: 1.25rem; }
-
-    /* ═══════════════════════════════════════════════════
-       BUTTONS
-    ═══════════════════════════════════════════════════ */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: .4rem;
-      padding: .45rem .9rem;
-      border: none;
-      border-radius: var(--radius-sm);
-      cursor: pointer;
-      font-size: .82rem;
-      font-weight: 500;
-      transition: background var(--transition), opacity var(--transition);
-      white-space: nowrap;
-    }
-    .btn:disabled { opacity: .45; cursor: not-allowed; }
-    .btn-primary   { background: var(--clr-primary); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--clr-primary-dk); }
-    .btn-success   { background: var(--clr-success); color: #fff; }
-    .btn-success:hover:not(:disabled) { filter: brightness(1.08); }
-    .btn-danger    { background: var(--clr-danger);  color: #fff; }
-    .btn-danger:hover:not(:disabled)  { filter: brightness(1.08); }
-    .btn-warn      { background: var(--clr-warn);    color: #fff; }
-    .btn-warn:hover:not(:disabled)    { filter: brightness(1.08); }
-    .btn-ghost     { background: transparent; color: var(--clr-primary); border: 1px solid var(--clr-primary); }
-    .btn-ghost:hover:not(:disabled)   { background: var(--clr-primary-lt); }
-    .btn-sm        { padding: .3rem .6rem; font-size: .77rem; }
-    .btn-icon      { padding: .3rem; border-radius: 50%; background: transparent; color: var(--clr-muted); font-size: 1rem; border: none; cursor: pointer; }
-    .btn-icon:hover { color: var(--clr-danger); }
-
-    .btn-group { display: flex; gap: .5rem; flex-wrap: wrap; }
-
-    /* ═══════════════════════════════════════════════════
-       UPLOAD ZONE
-    ═══════════════════════════════════════════════════ */
-    .upload-zone {
-      border: 2px dashed var(--clr-border);
-      border-radius: var(--radius);
-      padding: 2rem;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color var(--transition), background var(--transition);
-      background: var(--clr-surface-2);
-    }
-    .upload-zone:hover, .upload-zone.drag-over {
-      border-color: var(--clr-accent);
-      background: var(--clr-primary-lt);
-    }
-    .upload-zone p { color: var(--clr-muted); margin-top: .5rem; font-size: .85rem; }
-    .upload-zone .upload-icon { font-size: 2.5rem; }
-
-    /* ═══════════════════════════════════════════════════
-       TABLES
-    ═══════════════════════════════════════════════════ */
-    .table-wrap { overflow-x: auto; border-radius: var(--radius-sm); }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: .82rem;
-    }
-    th {
-      background: var(--clr-primary);
-      color: #fff;
-      padding: .55rem .7rem;
-      text-align: left;
-      font-weight: 600;
-      white-space: nowrap;
-      position: sticky;
-      top: 0;
-    }
-    td {
-      padding: .4rem .7rem;
-      border-bottom: 1px solid var(--clr-border);
-      vertical-align: middle;
-    }
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: var(--clr-primary-lt); }
-    tr.hl-missing td { background: var(--clr-hl-miss) !important; }
-    tr.hl-missing td:first-child { border-left: 3px solid var(--clr-hl-miss-b); }
-    tr.hl-converted td { background: var(--clr-hl-conv) !important; }
-    tr.hl-converted td:first-child { border-left: 3px solid var(--clr-hl-conv-b); }
-
-    /* Inline edit inputs in table */
-    td input, td select {
-      width: 100%;
-      border: 1px solid transparent;
-      background: transparent;
-      padding: 2px 4px;
-      border-radius: 4px;
-      font-size: .82rem;
-      font-family: var(--font);
-      color: var(--clr-text);
-      min-width: 60px;
-    }
-    td input:focus, td select:focus {
-      outline: none;
-      border-color: var(--clr-accent);
-      background: #fff;
-      box-shadow: 0 0 0 2px rgba(91,141,217,.2);
-    }
-    td select { cursor: pointer; }
-
-    /* ═══════════════════════════════════════════════════
-       FORMS
-    ═══════════════════════════════════════════════════ */
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-      gap: 1rem;
-    }
-    .form-group { display: flex; flex-direction: column; gap: .3rem; }
-    .form-group label { font-size: .78rem; font-weight: 600; color: var(--clr-muted); }
-    .form-group input,
-    .form-group select,
-    .form-group textarea {
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius-sm);
-      padding: .45rem .65rem;
-      font-size: .85rem;
-      font-family: var(--font);
-      color: var(--clr-text);
-      background: var(--clr-surface);
-      transition: border-color var(--transition), box-shadow var(--transition);
-    }
-    .form-group input:focus,
-    .form-group select:focus {
-      outline: none;
-      border-color: var(--clr-accent);
-      box-shadow: 0 0 0 3px rgba(91,141,217,.2);
-    }
-    .form-group.full { grid-column: 1 / -1; }
-
-    /* Autocomplete dropdown */
-    .autocomplete-wrap { position: relative; }
-    .autocomplete-dropdown {
-      position: absolute;
-      top: 100%;
-      left: 0; right: 0;
-      background: #fff;
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius-sm);
-      box-shadow: var(--shadow-lg);
-      z-index: 200;
-      max-height: 220px;
-      overflow-y: auto;
-    }
-    .autocomplete-dropdown div {
-      padding: .5rem .75rem;
-      cursor: pointer;
-      font-size: .83rem;
-      border-bottom: 1px solid var(--clr-border);
-    }
-    .autocomplete-dropdown div:last-child { border-bottom: none; }
-    .autocomplete-dropdown div:hover { background: var(--clr-primary-lt); }
-    .autocomplete-dropdown div .sub { color: var(--clr-muted); font-size: .75rem; }
-    .autocomplete-dropdown.hidden { display: none; }
-
-    /* ═══════════════════════════════════════════════════
-       STATS PANELS
-    ═══════════════════════════════════════════════════ */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .stat-card {
-      background: var(--clr-surface);
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius);
-      padding: 1rem 1.25rem;
-      text-align: center;
-      box-shadow: var(--shadow);
-    }
-    .stat-card .stat-val { font-size: 2rem; font-weight: 700; color: var(--clr-primary); }
-    .stat-card .stat-lbl { font-size: .78rem; color: var(--clr-muted); margin-top: .2rem; }
-    .stat-card.success .stat-val { color: var(--clr-success); }
-    .stat-card.warn    .stat-val { color: var(--clr-warn); }
-    .stat-card.danger  .stat-val { color: var(--clr-danger); }
-
-    /* Progress bar */
-    .progress-wrap {
-      background: var(--clr-surface-2);
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius);
-      padding: 1rem 1.5rem;
-      margin-bottom: 1.5rem;
-    }
-    .progress-label { display: flex; justify-content: space-between; margin-bottom: .4rem; font-size: .85rem; font-weight: 500; }
-    .progress-bar-container {
-      height: 22px;
-      border-radius: 11px;
-      background: #e2e8f0;
-      overflow: hidden;
-      display: flex;
-    }
-    .progress-seg {
-      height: 100%;
-      transition: width .5s ease;
-      display: flex; align-items: center; justify-content: center;
-      font-size: .7rem; font-weight: 700; color: #fff;
-      min-width: 2px;
-      overflow: hidden;
-    }
-    .progress-seg.completed { background: var(--clr-success); }
-    .progress-seg.ongoing   { background: var(--clr-accent); }
-    .progress-legend { display: flex; gap: 1rem; margin-top: .5rem; flex-wrap: wrap; }
-    .progress-legend span { display: flex; align-items: center; gap: .4rem; font-size: .78rem; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-    .dot.completed { background: var(--clr-success); }
-    .dot.ongoing   { background: var(--clr-accent); }
-    .dot.remaining { background: #e2e8f0; border: 1px solid var(--clr-border); }
-
-    /* GPA display */
-    .gpa-box {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      background: var(--clr-primary);
-      color: #fff;
-      border-radius: var(--radius);
-      padding: .75rem 1.5rem;
-      min-width: 110px;
-    }
-    .gpa-box .gpa-val { font-size: 2.2rem; font-weight: 700; line-height: 1; }
-    .gpa-box .gpa-lbl { font-size: .72rem; opacity: .8; margin-top: .2rem; }
-    .gpa-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin-bottom: 1rem; }
-
-    /* Year filter */
-    .year-filter { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-    .year-filter select { padding: .4rem .7rem; border: 1px solid var(--clr-border); border-radius: var(--radius-sm); font-size: .84rem; }
-
-    /* Tags / badges */
-    .badge {
-      display: inline-block;
-      padding: .15rem .5rem;
-      border-radius: 20px;
-      font-size: .72rem;
-      font-weight: 600;
-    }
-    .badge-green  { background: #d4edda; color: #1a5c2f; }
-    .badge-blue   { background: #cce5ff; color: #0a3d78; }
-    .badge-orange { background: #ffe0cc; color: #7a3300; }
-    .badge-red    { background: #f8d7da; color: #6b1120; }
-    .badge-gray   { background: #e2e8f0; color: #3d4f5e; }
-
-    /* ═══════════════════════════════════════════════════
-       EDIT MODAL
-    ═══════════════════════════════════════════════════ */
-    .modal-overlay {
-      display: none;
-      position: fixed; inset: 0;
-      background: rgba(0,0,0,.45);
-      z-index: 500;
-      align-items: center;
-      justify-content: center;
-    }
-    .modal-overlay.open { display: flex; }
-    .modal {
-      background: var(--clr-surface);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow-lg);
-      width: min(700px, 95vw);
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-    .modal-header {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--clr-border);
-      position: sticky; top: 0; background: var(--clr-surface); z-index: 1;
-    }
-    .modal-body { padding: 1.25rem; }
-    .modal-footer {
-      padding: 1rem 1.25rem;
-      border-top: 1px solid var(--clr-border);
-      display: flex; gap: .5rem; justify-content: flex-end;
-    }
-    .close-modal { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--clr-muted); }
-    .close-modal:hover { color: var(--clr-danger); }
-
-    /* Toast */
-    .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 1000; display: flex; flex-direction: column; gap: .5rem; }
-    .toast {
-      background: #1e2d3d;
-      color: #fff;
-      padding: .7rem 1.1rem;
-      border-radius: var(--radius-sm);
-      font-size: .83rem;
-      box-shadow: var(--shadow-lg);
-      animation: slideIn .2s ease;
-      max-width: 320px;
-    }
-    .toast.success { background: var(--clr-success); }
-    .toast.error   { background: var(--clr-danger);  }
-    .toast.warn    { background: var(--clr-warn);    }
-    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
-
-    /* Section headers with divider */
-    .section-header {
-      display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; margin-top: 1.5rem;
-    }
-    .section-header h3 { margin: 0; }
-    .section-header::after { content:''; flex:1; height:1px; background: var(--clr-border); }
-
-    /* Total credits input */
-    .total-credits-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    .total-credits-row label { font-weight: 600; font-size: .85rem; }
-    .total-credits-row input { width: 90px; padding: .4rem .6rem; border: 1px solid var(--clr-border); border-radius: var(--radius-sm); font-size: .9rem; }
-
-    /* Empty state */
-    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--clr-muted); }
-    .empty-state .empty-icon { font-size: 3rem; margin-bottom: .5rem; }
-
-    /* ═══════════════════════════════════════════════════
-       QUEUE STATS PANEL
-    ═══════════════════════════════════════════════════ */
-    .queue-stats-wrap {
-      background: var(--clr-surface);
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      margin-bottom: 1.5rem;
-      overflow: hidden;
-    }
-    .queue-stats-header {
-      display: flex;
-      align-items: center;
-      gap: .6rem;
-      padding: .75rem 1.25rem;
-      background: var(--clr-surface-2);
-      border-bottom: 1px solid var(--clr-border);
-      font-weight: 600;
-      font-size: .9rem;
-      color: var(--clr-primary);
-    }
-    .queue-stats-header .live-dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: var(--clr-success);
-      box-shadow: 0 0 0 0 rgba(42,157,107,.5);
-      animation: pulse-dot 1.6s infinite;
-    }
-    @keyframes pulse-dot {
-      0%   { box-shadow: 0 0 0 0 rgba(42,157,107,.5); }
-      70%  { box-shadow: 0 0 0 6px rgba(42,157,107,0); }
-      100% { box-shadow: 0 0 0 0 rgba(42,157,107,0); }
-    }
-    .queue-stats-body { padding: 1rem 1.25rem; }
-
-    /* mini top-row stat chips */
-    .queue-top-stats {
-      display: flex;
-      gap: .75rem;
-      flex-wrap: wrap;
-      margin-bottom: 1rem;
-    }
-    .q-chip {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background: var(--clr-primary-lt);
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius);
-      padding: .6rem 1.1rem;
-      min-width: 110px;
-      flex: 1;
-    }
-    .q-chip .q-val { font-size: 1.6rem; font-weight: 700; color: var(--clr-primary); line-height: 1.1; }
-    .q-chip .q-lbl { font-size: .72rem; color: var(--clr-muted); margin-top: .15rem; text-align: center; }
-    .q-chip.accent .q-val  { color: var(--clr-accent); }
-    .q-chip.success .q-val { color: var(--clr-success); }
-    .q-chip.warn    .q-val { color: var(--clr-warn); }
-
-    /* breakdown mini-tables row */
-    .queue-breakdown-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 1rem;
-    }
-    .q-breakdown {
-      border: 1px solid var(--clr-border);
-      border-radius: var(--radius-sm);
-      overflow: hidden;
-    }
-    .q-breakdown-title {
-      background: var(--clr-primary);
-      color: #fff;
-      font-size: .75rem;
-      font-weight: 600;
-      padding: .35rem .7rem;
-      letter-spacing: .03em;
-      text-transform: uppercase;
-    }
-    .q-breakdown table {
-      font-size: .78rem;
-      width: 100%;
-    }
-    .q-breakdown th {
-      background: #3b6fa022;
-      color: var(--clr-primary);
-      font-size: .72rem;
-      padding: .3rem .6rem;
-    }
-    .q-breakdown td { padding: .3rem .6rem; }
-    .q-breakdown tr:last-child td { border-bottom: none; }
-    .q-breakdown .q-pill {
-      display: inline-block;
-      background: var(--clr-primary-lt);
-      color: var(--clr-primary);
-      border-radius: 20px;
-      padding: .05rem .4rem;
-      font-size: .7rem;
-      font-weight: 600;
-    }
-    .q-breakdown .q-pill.compulsory { background: #cce5ff; color: #0a3d78; }
-    .q-breakdown .q-pill.elective   { background: #d4edda; color: #1a5c2f; }
-
-    /* empty queue stats placeholder */
-    .queue-stats-empty {
-      text-align: center;
-      padding: 1.2rem;
-      color: var(--clr-muted);
-      font-size: .85rem;
-    }
-
-    /* Responsive */
-    @media (max-width: 600px) {
-      .main-content { padding: .75rem; }
-      .form-grid { grid-template-columns: 1fr 1fr; }
-      .stats-grid { grid-template-columns: 1fr 1fr; }
-    }
-  </style>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/stats.css" />
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
 
-<!-- ═══════════════════════════════ APP HEADER ═══════════════════════════════ -->
+<!-- ES modules and fetch() don't work from file:// — tell the user how to run it. -->
+<div class="file-protocol-banner" id="fileProtocolBanner" hidden>
+  ⚠️ This app must be served over HTTP. In this folder run
+  <code>python3 -m http.server 8000</code> and open
+  <code>http://localhost:8000</code>.
+</div>
+<script>
+  if (location.protocol === 'file:') document.getElementById('fileProtocolBanner').hidden = false;
+</script>
+
 <header class="app-header">
-  <span class="logo">🎓</span>
+  <span class="logo" aria-hidden="true">🎓</span>
   <div>
     <h1>Course Adder Helper</h1>
     <p>Open University of Sri Lanka – Course Registration Manager</p>
   </div>
 </header>
 
-<!-- ═══════════════════════════════ TAB NAV ═══════════════════════════════════ -->
-<nav class="nav-tabs" id="navTabs">
-  <button class="active" data-tab="tab-upload">📂 Upload & Registered</button>
-  <button data-tab="tab-add">➕ Add Courses</button>
-  <button data-tab="tab-stats">📊 Statistics</button>
+<nav class="nav-tabs" id="navTabs" role="tablist">
+  <button type="button" role="tab" class="active" aria-selected="true" data-tab="tab-upload">📂 Upload &amp; Registered</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="tab-add">➕ Add Courses</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="tab-stats">📊 Statistics</button>
 </nav>
 
-<!-- ═══════════════════════════════ MAIN ════════════════════════════════════= -->
 <main class="main-content">
 
   <!-- ══════════ TAB 1: UPLOAD & REGISTERED COURSES ══════════ -->
-  <div id="tab-upload" class="tab-panel active">
+  <section id="tab-upload" class="tab-panel active" role="tabpanel">
 
     <div class="card">
       <div class="card-header">
         <h2>📂 Upload Registered Courses JSON</h2>
-        <div class="btn-group">
-          <button class="btn btn-success" id="btnDownload" disabled>⬇ Download Updated JSON</button>
-        </div>
+        <button type="button" class="btn btn-success" id="btnDownload" disabled>⬇ Download Updated JSON</button>
       </div>
       <div class="card-body">
-        <div class="upload-zone" id="uploadZone">
-          <div class="upload-icon">📄</div>
+        <div class="upload-zone" id="uploadZone" role="button" tabindex="0">
+          <div class="upload-icon" aria-hidden="true">📄</div>
           <strong>Click or drag &amp; drop your registered courses JSON file here</strong>
           <p>Accepts a JSON array of course objects</p>
-          <input type="file" id="fileInput" accept=".json" style="display:none">
+          <input type="file" id="fileInput" accept=".json,application/json" hidden>
         </div>
       </div>
     </div>
 
-    <div class="card" id="registeredCard" style="display:none">
+    <div class="card">
       <div class="card-header">
         <h2>📋 Registered Courses <span id="regCount" class="badge badge-blue">0</span></h2>
         <div class="btn-group">
-          <span class="badge badge-orange" style="padding:.3rem .6rem;" id="missingCount"></span>
-          <span class="badge badge-green"  style="padding:.3rem .6rem;" id="convertedCount"></span>
+          <span class="badge badge-orange badge-lg" id="missingCount"></span>
+          <span class="badge badge-green badge-lg" id="convertedCount"></span>
         </div>
       </div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap">
-          <table id="registeredTable">
-            <thead id="registeredHead"></thead>
-            <tbody id="registeredBody"></tbody>
-          </table>
-        </div>
+      <div class="card-body flush">
+        <div class="table-wrap"><table id="registeredTable"></table></div>
       </div>
     </div>
 
-  </div><!-- /tab-upload -->
+  </section>
 
   <!-- ══════════ TAB 2: ADD COURSES ══════════ -->
-  <div id="tab-add" class="tab-panel">
+  <section id="tab-add" class="tab-panel" role="tabpanel">
 
     <div class="card">
-      <div class="card-header">
-        <h2>➕ Add New Course</h2>
-      </div>
+      <div class="card-header"><h2>➕ Add New Course</h2></div>
       <div class="card-body">
-        <div class="form-grid" id="addCourseForm">
-
-          <!-- Course Code (with autocomplete) -->
-          <div class="form-group autocomplete-wrap" id="grpCode">
-            <label>Course Code *</label>
-            <input type="text" id="newCode" placeholder="e.g. EEX3345" autocomplete="off">
-            <div class="autocomplete-dropdown hidden" id="dropCode"></div>
+        <form id="addCourseForm" novalidate>
+          <!-- Fields are generated from COURSE_FIELDS in js/core/config.js -->
+          <div class="form-grid" id="addFields"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnToggleHidden" aria-expanded="false">🔽 Show Hidden Fields</button>
+            <div class="spacer"></div>
+            <button type="reset" class="btn btn-ghost">✖ Clear</button>
+            <button type="submit" class="btn btn-primary">➕ Add to Queue</button>
           </div>
-
-          <!-- Course Name (with autocomplete) -->
-          <div class="form-group autocomplete-wrap" id="grpName">
-            <label>Course Name *</label>
-            <input type="text" id="newName" placeholder="e.g. Data Science" autocomplete="off">
-            <div class="autocomplete-dropdown hidden" id="dropName"></div>
-          </div>
-
-          <!-- Level -->
-          <div class="form-group">
-            <label>Level</label>
-            <select id="newLevel">
-              <option value="">– Select –</option>
-              <option>3</option><option>4</option><option>5</option><option>6</option>
-            </select>
-          </div>
-
-          <!-- Category -->
-          <div class="form-group">
-            <label>Category (Type Code)</label>
-            <select id="newCategory">
-              <option value="">– Select –</option>
-              <option value="I">I – Industrial</option>
-              <option value="X">X – Engineering</option>
-              <option value="M">M – Management</option>
-              <option value="Z">Z – Mathematics</option>
-              <option value="J">J – General</option>
-              <option value="Y">Y – Engineering Projects</option>
-              <option value="W">W – Industrial Placement</option>
-              <option value="E">E – English</option>
-              <option value="R">R – Research</option>
-            </select>
-          </div>
-
-          <!-- Credit -->
-          <div class="form-group">
-            <label>Credit</label>
-            <select id="newCredit">
-              <option value="">– Select –</option>
-              <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
-            </select>
-          </div>
-
-          <!-- Semester -->
-          <div class="form-group">
-            <label>Semester</label>
-            <select id="newSemester">
-              <option value="">– Select –</option>
-              <option>1</option><option>2</option><option>3</option><option>4</option>
-              <option>5</option><option>6</option><option>7</option><option>8</option>
-            </select>
-          </div>
-
-          <!-- Status -->
-          <div class="form-group">
-            <label>Status</label>
-            <select id="newStatus">
-              <option value="">– Select –</option>
-              <option>Ongoing</option><option>Completed</option><option>Drop</option>
-            </select>
-          </div>
-
-          <!-- Duration -->
-          <div class="form-group">
-            <label>Duration</label>
-            <select id="newDuration">
-              <option value="">– Select –</option>
-              <option>1 Semester</option><option>2 Semester</option>
-            </select>
-          </div>
-
-          <!-- Type -->
-          <div class="form-group">
-            <label>Type</label>
-            <select id="newType">
-              <option value="">– Select –</option>
-              <option value="M">M – Management</option>
-              <option value="I">I – Industrial</option>
-              <option value="X">X – Engineering</option>
-              <option value="Y">Y – Projects</option>
-              <option value="Z">Z – Mathematics</option>
-              <option value="J">J – General</option>
-              <option value="W">W – Industrial Placement</option>
-              <option value="E">E – English</option>
-              <option value="R">R – Research</option>
-            </select>
-          </div>
-
-          <!-- Grade -->
-          <div class="form-group">
-            <label>Grade</label>
-            <select id="newGrade">
-              <option value="">– Select –</option>
-              <option>A+</option><option>A</option><option>A-</option>
-              <option>B+</option><option>B</option><option>B-</option>
-              <option>C+</option><option>C</option><option>C-</option>
-              <option>D+</option><option>D</option><option>E</option>
-            </select>
-          </div>
-
-          <!-- Year Taken -->
-          <div class="form-group">
-            <label>Year Taken</label>
-            <input type="number" id="newYear" placeholder="e.g. 2024" min="2000" max="2100">
-          </div>
-
-          <!-- Is GPA Included -->
-          <div class="form-group">
-            <label>Is GPA Included?</label>
-            <select id="newGpaInclude">
-              <option value="">– Select –</option>
-              <option>Yes</option><option>No</option>
-            </select>
-          </div>
-
-          <!-- Course Type -->
-          <div class="form-group">
-            <label>Course Type</label>
-            <select id="newCourseType">
-              <option value="">– Select –</option>
-              <option>Compulsory</option><option>Elective</option>
-            </select>
-          </div>
-
-          <!-- Converted Level (hidden normally, shown via expand) -->
-          <div class="form-group" id="grpConvertedLevel" style="display:none">
-            <label>Converted Level</label>
-            <input type="text" id="newConvertedLevel" placeholder="Optional">
-          </div>
-
-          <!-- Converted Credit (hidden normally) -->
-          <div class="form-group" id="grpConvertedCredit" style="display:none">
-            <label>Converted Credit</label>
-            <input type="text" id="newConvertedCredit" placeholder="Optional">
-          </div>
-
-        </div><!-- /form-grid -->
-
-        <div style="margin-top:1rem; display:flex; gap:.6rem; flex-wrap:wrap; align-items:center;">
-          <button class="btn btn-ghost btn-sm" id="btnToggleHidden">🔽 Show Hidden Fields</button>
-          <div style="flex:1"></div>
-          <button class="btn btn-ghost" id="btnClearForm">✖ Clear</button>
-          <button class="btn btn-primary" id="btnAddToQueue">➕ Add to Queue</button>
-        </div>
+        </form>
       </div>
     </div>
 
-    <!-- Queue Live Stats -->
-    <div class="queue-stats-wrap" id="queueStatsWrap">
+    <div class="card">
       <div class="queue-stats-header">
-        <span class="live-dot"></span>
+        <span class="live-dot" aria-hidden="true"></span>
         Queue Statistics – Live Preview
       </div>
-      <div class="queue-stats-body" id="queueStatsBody">
-        <div class="queue-stats-empty">Add courses to the queue to see live statistics.</div>
-      </div>
+      <div class="queue-stats-body" id="queueStatsBody"></div>
     </div>
 
-    <!-- Queue Table -->
-    <div class="card" id="queueCard">
+    <div class="card">
       <div class="card-header">
         <h2>📝 Course Queue <span id="queueCount" class="badge badge-blue">0</span></h2>
         <div class="btn-group">
-          <button class="btn btn-success" id="btnRegisterAll" disabled>✅ Register All to Main</button>
-          <button class="btn btn-danger btn-sm" id="btnClearQueue" disabled>🗑 Clear Queue</button>
+          <button type="button" class="btn btn-success" id="btnRegisterAll" disabled>✅ Register All to Main</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnClearQueue" disabled>🗑 Clear Queue</button>
         </div>
       </div>
-      <div class="card-body" style="padding:0">
-        <div id="queueEmpty" class="empty-state" style="display:none">
-          <div class="empty-icon">📭</div>
-          <p>No courses in queue yet. Use the form above to add courses.</p>
-        </div>
-        <div class="table-wrap" id="queueTableWrap">
-          <table id="queueTable">
-            <thead id="queueHead"></thead>
-            <tbody id="queueBody"></tbody>
-          </table>
-        </div>
+      <div class="card-body flush">
+        <div class="table-wrap"><table id="queueTable"></table></div>
       </div>
     </div>
 
-  </div><!-- /tab-add -->
+  </section>
 
   <!-- ══════════ TAB 3: STATISTICS ══════════ -->
-  <div id="tab-stats" class="tab-panel">
+  <section id="tab-stats" class="tab-panel" role="tabpanel">
 
-    <!-- Credit Progress -->
-    <div class="progress-wrap">
-      <div class="total-credits-row">
-        <label>Total Credits Target:</label>
-        <input type="number" id="totalCreditsTarget" value="125" min="1">
-        <small style="color:var(--clr-muted)">(default: 125)</small>
-      </div>
-      <div class="progress-label">
-        <span>Credit Progress</span>
-        <span id="progressText">0 / 125</span>
-      </div>
-      <div class="progress-bar-container">
-        <div class="progress-seg completed" id="progCompleted" style="width:0%">0</div>
-        <div class="progress-seg ongoing"   id="progOngoing"   style="width:0%">0</div>
-      </div>
-      <div class="progress-legend">
-        <span><span class="dot completed"></span> Completed</span>
-        <span><span class="dot ongoing"></span> Ongoing</span>
-        <span><span class="dot remaining"></span> Remaining</span>
+    <div class="card" id="statsEmpty">
+      <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">📊</div>
+        <p>No registered courses yet. Upload a JSON file or register courses to see statistics.</p>
       </div>
     </div>
 
-    <!-- Summary Stats -->
-    <div class="stats-grid" id="summaryStats"></div>
+    <div id="statsContent" hidden>
 
-    <!-- GPA -->
-    <div class="card">
-      <div class="card-header"><h2>🎯 GPA Overview</h2></div>
-      <div class="card-body">
-        <div class="gpa-row" id="gpaRow"></div>
-        <div id="gpaExcluded" style="margin-top:1rem;"></div>
-      </div>
-    </div>
-
-    <!-- Status Summary -->
-    <div class="card">
-      <div class="card-header"><h2>📌 Status Summary</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="statusTable"></table></div>
-      </div>
-    </div>
-
-    <!-- Current Ongoing Courses -->
-    <div class="card">
-      <div class="card-header"><h2>🔄 Current Ongoing Courses</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="ongoingTable"></table></div>
-      </div>
-    </div>
-
-    <!-- By Category -->
-    <div class="card">
-      <div class="card-header"><h2>📂 By Category</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="categoryTable"></table></div>
-      </div>
-    </div>
-
-    <!-- By Level -->
-    <div class="card">
-      <div class="card-header"><h2>📶 By Level</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="levelTable"></table></div>
-      </div>
-    </div>
-
-    <!-- By Grade -->
-    <div class="card">
-      <div class="card-header"><h2>🏅 By Grade</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="gradeTable"></table></div>
-      </div>
-    </div>
-
-    <!-- By Course Type -->
-    <div class="card">
-      <div class="card-header"><h2>📌 By Course Type (Compulsory / Elective)</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="courseTypeTable"></table></div>
-      </div>
-    </div>
-
-    <!-- GPA Included -->
-    <div class="card">
-      <div class="card-header"><h2>✅ GPA Inclusion</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="gpaIncTable"></table></div>
-      </div>
-    </div>
-
-    <!-- Missing Properties -->
-    <div class="card">
-      <div class="card-header"><h2>⚠️ Empty / Missing Properties</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="missingTable"></table></div>
-      </div>
-    </div>
-
-    <!-- Courses by Year -->
-    <div class="card">
-      <div class="card-header">
-        <h2>📅 Courses Taken in a Specific Year</h2>
-        <div class="year-filter">
-          <label for="yearSelect">Year:</label>
-          <select id="yearSelect"><option value="">– All –</option></select>
+      <div class="progress-wrap">
+        <div class="total-credits-row">
+          <label for="totalCreditsTarget">Total Credits Target:</label>
+          <input type="number" id="totalCreditsTarget" min="1">
+          <small class="text-muted" id="totalCreditsDefault"></small>
+        </div>
+        <div class="progress-label">
+          <span>Credit Progress</span>
+          <span id="progressText"></span>
+        </div>
+        <div class="progress-bar-container" id="progressBar" role="progressbar" aria-valuemin="0" aria-label="Credit progress">
+          <div class="progress-seg completed" id="progCompleted"></div>
+          <div class="progress-seg ongoing" id="progOngoing"></div>
+        </div>
+        <div class="progress-legend">
+          <span><span class="dot completed"></span> Completed</span>
+          <span><span class="dot ongoing"></span> Ongoing</span>
+          <span><span class="dot remaining"></span> Remaining</span>
         </div>
       </div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="yearTable"></table></div>
-      </div>
-    </div>
 
-    <!-- Property Inventory -->
-    <div class="card">
-      <div class="card-header"><h2>🗂 Property Inventory</h2></div>
-      <div class="card-body" style="padding:0">
-        <div class="table-wrap"><table id="inventoryTable"></table></div>
-      </div>
-    </div>
+      <div class="stats-grid" id="summaryStats"></div>
 
-  </div><!-- /tab-stats -->
+      <div class="card">
+        <div class="card-header"><h2>🎯 GPA Overview</h2></div>
+        <div class="card-body">
+          <div class="gpa-row" id="gpaRow"></div>
+          <div class="gpa-excluded" id="gpaExcluded"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>📌 Status Summary</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="statusTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>🔄 Current Ongoing Courses</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="ongoingTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>📂 By Category</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="categoryTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>📶 By Level</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="levelTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>🏅 By Grade</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="gradeTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>📌 By Course Type (Compulsory / Elective)</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="courseTypeTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>✅ GPA Inclusion</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="gpaIncTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>⚠️ Empty / Missing Properties</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="missingTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>📅 Courses Taken in a Specific Year</h2>
+          <div class="year-filter">
+            <label for="yearSelect">Year:</label>
+            <select id="yearSelect"></select>
+          </div>
+        </div>
+        <div class="card-body flush"><div class="table-wrap"><table id="yearTable"></table></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2>🗂 Property Inventory</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="inventoryTable"></table></div></div>
+      </div>
+
+    </div>
+  </section>
 
 </main>
 
-<!-- ═══════════════════════════════ EDIT MODAL ════════════════════════════════ -->
+<!-- ══════════ EDIT MODAL (all fields, including hidden ones) ══════════ -->
 <div class="modal-overlay" id="editModal">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="modal-header">
       <h2 id="editModalTitle">Edit Course</h2>
-      <button class="close-modal" id="closeEditModal">✕</button>
+      <button type="button" class="close-modal" id="closeEditModal" aria-label="Close">✕</button>
     </div>
-    <div class="modal-body">
-      <div class="form-grid" id="editForm"></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" id="cancelEditBtn">Cancel</button>
-      <button class="btn btn-primary" id="saveEditBtn">💾 Save Changes</button>
-    </div>
+    <form id="editForm" novalidate>
+      <div class="modal-body">
+        <div class="form-grid" id="editFields"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="cancelEditBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+      </div>
+    </form>
   </div>
 </div>
 
-<!-- ═══════════════════════════════ TOASTS ═══════════════════════════════════ -->
-<div class="toast-container" id="toastContainer"></div>
+<div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-<!-- ═══════════════════════════════ SCRIPT ═══════════════════════════════════ -->
-<script>
-/* ════════════════════════════════════════════════════════════
-   STATE
-════════════════════════════════════════════════════════════ */
-let registeredCourses = [];   // from uploaded JSON
-let queueCourses      = [];   // new courses to register
-let predefinedDB      = [];   // loaded from courses-db.json
-let editTarget        = null; // { source: 'registered'|'queue', index }
-
-const COURSE_FIELDS = [
-  { key:'course-code',      label:'Course Code',      type:'text'   },
-  { key:'name',             label:'Course Name',      type:'text'   },
-  { key:'level',            label:'Level',            type:'select', opts:['','3','4','5','6'] },
-  { key:'category',         label:'Category',         type:'select', opts:['','I','X','M','Z','J','Y','W','E','R'] },
-  { key:'credit',           label:'Credit',           type:'select', opts:['','1','2','3','4','5','6'] },
-  { key:'semester',         label:'Semester',         type:'select', opts:['','1','2','3','4','5','6','7','8'] },
-  { key:'status',           label:'Status',           type:'select', opts:['','Ongoing','Completed','Drop'] },
-  { key:'duration',         label:'Duration',         type:'select', opts:['','1 Semester','2 Semester'] },
-  { key:'type',             label:'Type',             type:'select', opts:['','M','I','X','Y','Z','J','W','E','R'] },
-  { key:'grade',            label:'Grade',            type:'select', opts:['','A+','A','A-','B+','B','B-','C+','C','C-','D+','D','E'] },
-  { key:'year-taken',       label:'Year Taken',       type:'number' },
-  { key:'is-gpa-included',  label:'Is GPA Included',  type:'select', opts:['','Yes','No'] },
-  { key:'course-type',      label:'Course Type',      type:'select', opts:['','Compulsory','Elective'] },
-  // Hidden
-  { key:'converted-level',  label:'Converted Level',  type:'text',   hidden: true },
-  { key:'converted-credit', label:'Converted Credit', type:'text',   hidden: true },
-];
-
-const VISIBLE_TABLE_COLS = [
-  'course-code','name','level','category','credit','semester','status','duration','type','grade','year-taken','is-gpa-included','course-type'
-];
-
-const GRADE_TO_GPV = {
-  'A+':4.0,'A':4.0,'A-':3.7,'B+':3.3,'B':3.0,'B-':2.7,
-  'C+':2.3,'C':2.0,'C-':1.7,'D+':1.3,'D':1.0,'E':0.0
-};
-
-const CATEGORY_LABEL = {
-  I:'Industrial', X:'Engineering', M:'Management', Z:'Mathematics',
-  J:'General', Y:'Engineering Projects', W:'Industrial Placement', E:'English', R:'Research'
-};
-
-/* ════════════════════════════════════════════════════════════
-   INIT
-════════════════════════════════════════════════════════════ */
-async function init() {
-  // Load predefined DB
-  try {
-    const r = await fetch('courses-db.json');
-    predefinedDB = await r.json();
-  } catch(e) {
-    showToast('Could not load courses-db.json (make sure it is in the same folder)', 'warn');
-  }
-  setupTabs();
-  setupUpload();
-  setupAddForm();
-  setupModal();
-  document.getElementById('btnDownload').addEventListener('click', downloadJSON);
-  document.getElementById('totalCreditsTarget').addEventListener('input', renderStats);
-  document.getElementById('yearSelect').addEventListener('change', renderYearTable);
-
-  // Initial empty queue render
-  renderQueueTable();
-}
-
-/* ════════════════════════════════════════════════════════════
-   TABS
-════════════════════════════════════════════════════════════ */
-function setupTabs() {
-  document.querySelectorAll('#navTabs button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#navTabs button').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById(btn.dataset.tab).classList.add('active');
-      if (btn.dataset.tab === 'tab-stats') renderStats();
-    });
-  });
-}
-
-/* ════════════════════════════════════════════════════════════
-   UPLOAD
-════════════════════════════════════════════════════════════ */
-function setupUpload() {
-  const zone  = document.getElementById('uploadZone');
-  const input = document.getElementById('fileInput');
-
-  zone.addEventListener('click', () => input.click());
-  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
-  zone.addEventListener('dragleave', ()=> zone.classList.remove('drag-over'));
-  zone.addEventListener('drop', e => {
-    e.preventDefault(); zone.classList.remove('drag-over');
-    const f = e.dataTransfer.files[0];
-    if (f) handleFile(f);
-  });
-  input.addEventListener('change', () => { if (input.files[0]) handleFile(input.files[0]); });
-}
-
-function handleFile(file) {
-  const r = new FileReader();
-  r.onload = e => {
-    try {
-      let data = JSON.parse(e.target.result);
-      if (!Array.isArray(data)) data = [data];
-      registeredCourses = data.map(normalizeKeys);
-      showToast(`Loaded ${registeredCourses.length} courses`, 'success');
-      document.getElementById('btnDownload').disabled = false;
-      document.getElementById('registeredCard').style.display = '';
-      renderRegisteredTable();
-    } catch(err) {
-      showToast('Invalid JSON file: ' + err.message, 'error');
-    }
-  };
-  r.readAsText(file);
-}
-
-/** Normalize common key variants */
-function normalizeKeys(obj) {
-  const keyMap = {
-    'coursecode':'course-code','code':'course-code',
-    'coursename':'name','courseName':'name',
-    'yeartaken':'year-taken','yearTaken':'year-taken',
-    'isgpaincluded':'is-gpa-included','isGpaIncluded':'is-gpa-included','gpa-included':'is-gpa-included',
-    'coursetype':'course-type','courseType':'course-type',
-    'convertedlevel':'converted-level','convertedLevel':'converted-level',
-    'convertedcredit':'converted-credit','convertedCredit':'converted-credit',
-  };
-  const out = {};
-  for (const [k, v] of Object.entries(obj)) {
-    const normalized = keyMap[k.toLowerCase().replace(/[-_\s]/g,'')] || k;
-    out[normalized] = v;
-  }
-  return out;
-}
-
-/* ════════════════════════════════════════════════════════════
-   REGISTERED TABLE
-════════════════════════════════════════════════════════════ */
-function renderRegisteredTable() {
-  const thead = document.getElementById('registeredHead');
-  const tbody = document.getElementById('registeredBody');
-  document.getElementById('regCount').textContent = registeredCourses.length;
-
-  // Build header
-  thead.innerHTML = `<tr>
-    ${VISIBLE_TABLE_COLS.map(c => `<th>${fieldLabel(c)}</th>`).join('')}
-    <th>Actions</th>
-  </tr>`;
-
-  tbody.innerHTML = '';
-  let missingCount = 0, convertedCount = 0;
-
-  registeredCourses.forEach((c, i) => {
-    const hasMissing   = isMissingCritical(c);
-    const hasConverted = c['converted-level'] || c['converted-credit'];
-    if (hasMissing)   missingCount++;
-    if (hasConverted) convertedCount++;
-
-    const tr = document.createElement('tr');
-    if (hasMissing)   tr.classList.add('hl-missing');
-    if (hasConverted) tr.classList.add('hl-converted');
-
-    tr.innerHTML = VISIBLE_TABLE_COLS.map(key => {
-      const val = c[key] ?? '';
-      const field = COURSE_FIELDS.find(f => f.key === key);
-      if (field?.type === 'select') {
-        return `<td><select data-src="registered" data-idx="${i}" data-key="${key}">${
-          field.opts.map(o => `<option${o==val?' selected':''}>${o}</option>`).join('')
-        }</select></td>`;
-      }
-      return `<td><input type="${field?.type||'text'}" value="${escHtml(String(val))}" data-src="registered" data-idx="${i}" data-key="${key}"></td>`;
-    }).join('') +
-    `<td style="white-space:nowrap">
-      <button class="btn btn-ghost btn-sm" onclick="openEditModal('registered',${i})">✏️ Edit</button>
-      <button class="btn btn-danger btn-sm" onclick="deleteRow('registered',${i})">🗑</button>
-    </td>`;
-
-    tbody.appendChild(tr);
-  });
-
-  // Event delegation for inline edits
-  tbody.querySelectorAll('input, select').forEach(el => {
-    el.addEventListener('change', handleInlineEdit);
-    el.addEventListener('input',  handleInlineEdit);
-  });
-
-  document.getElementById('missingCount').textContent = `⚠️ ${missingCount} missing fields`;
-  document.getElementById('convertedCount').textContent = `🔄 ${convertedCount} converted`;
-}
-
-function handleInlineEdit(e) {
-  const el  = e.target;
-  const src = el.dataset.src;
-  const idx = +el.dataset.idx;
-  const key = el.dataset.key;
-  const val = el.value;
-  if (src === 'registered') registeredCourses[idx][key] = val;
-  else if (src === 'queue') {
-    queueCourses[idx][key] = val;
-    renderQueueStats();
-  }
-  updateRowHighlight(el.closest('tr'), src === 'registered' ? registeredCourses[idx] : queueCourses[idx]);
-}
-
-function updateRowHighlight(tr, course) {
-  tr.classList.toggle('hl-missing',   isMissingCritical(course));
-  tr.classList.toggle('hl-converted', !!(course['converted-level'] || course['converted-credit']));
-}
-
-function isMissingCritical(c) {
-  const critical = ['course-code','name','level','credit','status'];
-  return critical.some(k => !c[k] || c[k] === '');
-}
-
-/* ════════════════════════════════════════════════════════════
-   QUEUE TABLE
-════════════════════════════════════════════════════════════ */
-function renderQueueTable() {
-  const thead = document.getElementById('queueHead');
-  const tbody = document.getElementById('queueBody');
-  const count = queueCourses.length;
-  document.getElementById('queueCount').textContent = count;
-  document.getElementById('btnRegisterAll').disabled = count === 0;
-  document.getElementById('btnClearQueue').disabled  = count === 0;
-
-  if (count === 0) {
-    document.getElementById('queueEmpty').style.display = '';
-    document.getElementById('queueTableWrap').style.display = 'none';
-    renderQueueStats();
-    return;
-  }
-  document.getElementById('queueEmpty').style.display = 'none';
-  document.getElementById('queueTableWrap').style.display = '';
-
-  thead.innerHTML = `<tr>
-    ${VISIBLE_TABLE_COLS.map(c => `<th>${fieldLabel(c)}</th>`).join('')}
-    <th>Actions</th>
-  </tr>`;
-
-  tbody.innerHTML = '';
-  queueCourses.forEach((c, i) => {
-    const hasMissing   = isMissingCritical(c);
-    const hasConverted = c['converted-level'] || c['converted-credit'];
-    const tr = document.createElement('tr');
-    if (hasMissing)   tr.classList.add('hl-missing');
-    if (hasConverted) tr.classList.add('hl-converted');
-
-    tr.innerHTML = VISIBLE_TABLE_COLS.map(key => {
-      const val = c[key] ?? '';
-      const field = COURSE_FIELDS.find(f => f.key === key);
-      if (field?.type === 'select') {
-        return `<td><select data-src="queue" data-idx="${i}" data-key="${key}">${
-          field.opts.map(o => `<option${o==val?' selected':''}>${o}</option>`).join('')
-        }</select></td>`;
-      }
-      return `<td><input type="${field?.type||'text'}" value="${escHtml(String(val))}" data-src="queue" data-idx="${i}" data-key="${key}"></td>`;
-    }).join('') +
-    `<td style="white-space:nowrap">
-      <button class="btn btn-ghost btn-sm" onclick="openEditModal('queue',${i})">✏️ Edit</button>
-      <button class="btn btn-danger btn-sm" onclick="deleteRow('queue',${i})">🗑</button>
-    </td>`;
-
-    tbody.appendChild(tr);
-  });
-
-  tbody.querySelectorAll('input, select').forEach(el => {
-    el.addEventListener('change', handleInlineEdit);
-    el.addEventListener('input',  handleInlineEdit);
-  });
-
-  renderQueueStats();
-}
-
-/* ════════════════════════════════════════════════════════════
-   ADD FORM
-════════════════════════════════════════════════════════════ */
-function setupAddForm() {
-  const codeInput = document.getElementById('newCode');
-  const nameInput = document.getElementById('newName');
-  const dropCode  = document.getElementById('dropCode');
-  const dropName  = document.getElementById('dropName');
-
-  // Autocomplete for code
-  codeInput.addEventListener('input', () => {
-    const q = codeInput.value.trim().toUpperCase();
-    autofillFromCode(q);
-    const matches = q.length >= 1 ? predefinedDB.filter(c => c.code.toUpperCase().includes(q)) : [];
-    showDropdown(dropCode, matches, item => {
-      codeInput.value = item.code;
-      fillFormFromPredefined(item);
-      hideAllDropdowns();
-    }, c => `<strong>${c.code}</strong><span class="sub"> – ${c.name}</span>`);
-  });
-
-  // Autocomplete for name
-  nameInput.addEventListener('input', () => {
-    const q = nameInput.value.trim().toLowerCase();
-    const matches = q.length >= 2 ? predefinedDB.filter(c => c.name.toLowerCase().includes(q)) : [];
-    showDropdown(dropName, matches, item => {
-      nameInput.value = item.name;
-      fillFormFromPredefined(item);
-      hideAllDropdowns();
-    }, c => `<strong>${c.name}</strong><span class="sub"> – ${c.code}</span>`);
-  });
-
-  // Hide dropdowns on outside click
-  document.addEventListener('click', e => {
-    if (!e.target.closest('.autocomplete-wrap')) hideAllDropdowns();
-  });
-
-  document.getElementById('btnAddToQueue').addEventListener('click', addToQueue);
-  document.getElementById('btnClearForm').addEventListener('click', clearAddForm);
-  document.getElementById('btnRegisterAll').addEventListener('click', registerAll);
-  document.getElementById('btnClearQueue').addEventListener('click', () => {
-    queueCourses = [];
-    renderQueueTable();
-  });
-
-  // Toggle hidden fields
-  document.getElementById('btnToggleHidden').addEventListener('click', () => {
-    const btn = document.getElementById('btnToggleHidden');
-    const show = document.getElementById('grpConvertedLevel').style.display === 'none';
-    document.getElementById('grpConvertedLevel').style.display  = show ? '' : 'none';
-    document.getElementById('grpConvertedCredit').style.display = show ? '' : 'none';
-    btn.textContent = show ? '🔼 Hide Hidden Fields' : '🔽 Show Hidden Fields';
-  });
-}
-
-function autofillFromCode(code) {
-  if (code.length < 7) return;
-  // Parse: index2=type, index3=level, index4=credit
-  const typeChar = code[2]?.toUpperCase();
-  const levelNum = parseInt(code[3]);
-  const creditNum = parseInt(code[4]);
-
-  if (typeChar && 'IMXYZJWER'.includes(typeChar)) {
-    setIfEmpty('newType', typeChar);
-    setIfEmpty('newCategory', typeChar);
-  }
-  if (!isNaN(levelNum) && [3,4,5,6].includes(levelNum)) {
-    setIfEmpty('newLevel', String(levelNum));
-    // Levels 5 and 6 → GPA included
-    if (levelNum >= 5) setIfEmpty('newGpaInclude', 'Yes');
-  }
-  if (!isNaN(creditNum) && creditNum >= 1 && creditNum <= 6) {
-    setIfEmpty('newCredit', String(creditNum));
-  }
-}
-
-function setIfEmpty(id, val) {
-  const el = document.getElementById(id);
-  if (el && !el.value) el.value = val;
-}
-
-function fillFormFromPredefined(item) {
-  document.getElementById('newCode').value      = item.code  || '';
-  document.getElementById('newName').value      = item.name  || '';
-  document.getElementById('newLevel').value     = String(item.level  || '');
-  document.getElementById('newCategory').value  = item.category?.split(' ')[0] || item['type'] || '';
-  document.getElementById('newCredit').value    = String(item.credit || '');
-  document.getElementById('newSemester').value  = String(item.semester || '');
-  document.getElementById('newDuration').value  = item.duration || '';
-  document.getElementById('newType').value      = item.type || '';
-  document.getElementById('newGpaInclude').value = item['is-gpa-included'] || (item.level >= 5 ? 'Yes' : 'No');
-  document.getElementById('newCourseType').value = item['course-type'] || '';
-}
-
-function showDropdown(dropEl, items, onSelect, renderItem) {
-  if (items.length === 0) { dropEl.classList.add('hidden'); return; }
-  dropEl.innerHTML = items.slice(0, 10).map((item, i) =>
-    `<div data-idx="${i}">${renderItem(item)}</div>`
-  ).join('');
-  dropEl.classList.remove('hidden');
-  dropEl.querySelectorAll('div').forEach((el, i) => {
-    el.addEventListener('click', () => onSelect(items[i]));
-  });
-}
-
-function hideAllDropdowns() {
-  document.querySelectorAll('.autocomplete-dropdown').forEach(d => d.classList.add('hidden'));
-}
-
-function addToQueue() {
-  const code = document.getElementById('newCode').value.trim();
-  const name = document.getElementById('newName').value.trim();
-  if (!code || !name) {
-    showToast('Course Code and Name are required', 'warn');
-    return;
-  }
-  const course = {
-    'course-code':      code,
-    'name':             name,
-    'level':            document.getElementById('newLevel').value,
-    'category':         document.getElementById('newCategory').value,
-    'credit':           document.getElementById('newCredit').value,
-    'semester':         document.getElementById('newSemester').value,
-    'status':           document.getElementById('newStatus').value,
-    'duration':         document.getElementById('newDuration').value,
-    'type':             document.getElementById('newType').value,
-    'grade':            document.getElementById('newGrade').value,
-    'year-taken':       document.getElementById('newYear').value,
-    'is-gpa-included':  document.getElementById('newGpaInclude').value,
-    'course-type':      document.getElementById('newCourseType').value,
-    'converted-level':  document.getElementById('newConvertedLevel').value,
-    'converted-credit': document.getElementById('newConvertedCredit').value,
-  };
-  queueCourses.push(course);
-  renderQueueTable();
-  clearAddForm();
-  showToast(`"${name}" added to queue`, 'success');
-}
-
-function clearAddForm() {
-  ['newCode','newName','newYear','newConvertedLevel','newConvertedCredit'].forEach(id => {
-    document.getElementById(id).value = '';
-  });
-  ['newLevel','newCategory','newCredit','newSemester','newStatus','newDuration','newType','newGrade','newGpaInclude','newCourseType'].forEach(id => {
-    document.getElementById(id).value = '';
-  });
-  hideAllDropdowns();
-}
-
-function registerAll() {
-  if (queueCourses.length === 0) return;
-  registeredCourses.push(...queueCourses);
-  queueCourses = [];
-  renderQueueTable();
-  document.getElementById('registeredCard').style.display = '';
-  document.getElementById('btnDownload').disabled = false;
-  renderRegisteredTable();
-  showToast('Courses registered successfully!', 'success');
-}
-
-/* ════════════════════════════════════════════════════════════
-   DELETE
-════════════════════════════════════════════════════════════ */
-function deleteRow(src, idx) {
-  if (!confirm('Delete this course?')) return;
-  if (src === 'registered') {
-    registeredCourses.splice(idx, 1);
-    renderRegisteredTable();
-  } else {
-    queueCourses.splice(idx, 1);
-    renderQueueTable();
-  }
-  showToast('Course deleted', 'warn');
-}
-
-/* ════════════════════════════════════════════════════════════
-   EDIT MODAL
-════════════════════════════════════════════════════════════ */
-function setupModal() {
-  document.getElementById('closeEditModal').addEventListener('click', closeModal);
-  document.getElementById('cancelEditBtn').addEventListener('click', closeModal);
-  document.getElementById('saveEditBtn').addEventListener('click', saveEdit);
-  document.getElementById('editModal').addEventListener('click', e => {
-    if (e.target === document.getElementById('editModal')) closeModal();
-  });
-}
-
-function openEditModal(src, idx) {
-  editTarget = { src, idx };
-  const course = src === 'registered' ? registeredCourses[idx] : queueCourses[idx];
-  document.getElementById('editModalTitle').textContent = `Edit: ${course['course-code'] || course.name || 'Course'}`;
-
-  const form = document.getElementById('editForm');
-  form.innerHTML = COURSE_FIELDS.map(f => {
-    const val = course[f.key] ?? '';
-    if (f.type === 'select') {
-      return `<div class="form-group">
-        <label>${f.label}${f.hidden ? ' <small style="color:var(--clr-accent)">[hidden]</small>' : ''}</label>
-        <select id="edit_${f.key}">${f.opts.map(o=>`<option${o==val?' selected':''}>${o}</option>`).join('')}</select>
-      </div>`;
-    }
-    return `<div class="form-group">
-      <label>${f.label}${f.hidden ? ' <small style="color:var(--clr-accent)">[hidden]</small>' : ''}</label>
-      <input type="${f.type}" id="edit_${f.key}" value="${escHtml(String(val))}">
-    </div>`;
-  }).join('');
-
-  document.getElementById('editModal').classList.add('open');
-}
-
-function closeModal() {
-  document.getElementById('editModal').classList.remove('open');
-  editTarget = null;
-}
-
-function saveEdit() {
-  if (!editTarget) return;
-  const { src, idx } = editTarget;
-  const course = src === 'registered' ? registeredCourses[idx] : queueCourses[idx];
-  COURSE_FIELDS.forEach(f => {
-    const el = document.getElementById(`edit_${f.key}`);
-    if (el) course[f.key] = el.value;
-  });
-  if (src === 'registered') renderRegisteredTable();
-  else renderQueueTable();
-  closeModal();
-  showToast('Changes saved', 'success');
-}
-
-/* ════════════════════════════════════════════════════════════
-   DOWNLOAD
-════════════════════════════════════════════════════════════ */
-function downloadJSON() {
-  const all = [...registeredCourses];
-  const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `registered-courses-${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-  showToast('File downloaded!', 'success');
-}
-
-/* ════════════════════════════════════════════════════════════
-   STATISTICS
-════════════════════════════════════════════════════════════ */
-function getAllCourses() { return registeredCourses; }
-
-function renderStats() {
-  const courses = getAllCourses();
-  if (courses.length === 0) return;
-  renderProgressBar(courses);
-  renderSummaryStats(courses);
-  renderGPA(courses);
-  renderStatusTable(courses);
-  renderOngoingTable(courses);
-  renderCategoryTable(courses);
-  renderLevelTable(courses);
-  renderGradeTable(courses);
-  renderCourseTypeTable(courses);
-  renderGPAIncTable(courses);
-  renderMissingTable(courses);
-  renderInventoryTable(courses);
-  populateYearFilter(courses);
-  renderYearTable();
-}
-
-/* Credit progress */
-function renderProgressBar(courses) {
-  const target     = parseInt(document.getElementById('totalCreditsTarget').value) || 125;
-  const completed  = sumCredits(courses.filter(c => c.status === 'Completed'));
-  const ongoing    = sumCredits(courses.filter(c => c.status === 'Ongoing'));
-  const total      = completed + ongoing;
-
-  document.getElementById('progressText').textContent = `${completed} completed + ${ongoing} ongoing = ${total} / ${target}`;
-  document.getElementById('progCompleted').style.width = pct(completed, target) + '%';
-  document.getElementById('progCompleted').textContent = completed > 0 ? completed : '';
-  document.getElementById('progOngoing').style.width   = pct(Math.min(ongoing, target - completed), target) + '%';
-  document.getElementById('progOngoing').textContent   = ongoing > 0 ? ongoing : '';
-}
-
-/* Summary stats */
-function renderSummaryStats(courses) {
-  const completed    = courses.filter(c => c.status === 'Completed');
-  const ongoing      = courses.filter(c => c.status === 'Ongoing');
-  const dropped      = courses.filter(c => c.status === 'Drop');
-  const gpaIncluded  = courses.filter(c => c['is-gpa-included'] === 'Yes');
-  const container    = document.getElementById('summaryStats');
-  container.innerHTML = [
-    { lbl:'Total Courses',           val: courses.length,          cls:'' },
-    { lbl:'Completed',               val: completed.length,        cls:'success' },
-    { lbl:'Ongoing',                 val: ongoing.length,          cls:'warn' },
-    { lbl:'Dropped',                 val: dropped.length,          cls:'danger' },
-    { lbl:'Completed Credits',       val: sumCredits(completed),   cls:'success' },
-    { lbl:'Ongoing Credits',         val: sumCredits(ongoing),     cls:'warn' },
-    { lbl:'GPA-Included Credits',    val: sumCredits(gpaIncluded), cls:'' },
-  ].map(s => `
-    <div class="stat-card ${s.cls}">
-      <div class="stat-val">${s.val}</div>
-      <div class="stat-lbl">${s.lbl}</div>
-    </div>`).join('');
-}
-
-/* GPA */
-function renderGPA(courses) {
-  const gpaRow = document.getElementById('gpaRow');
-  const excluded = document.getElementById('gpaExcluded');
-
-  // Real GPA: is-gpa-included === Yes, has grade and credit
-  const gpaCoursesAll = courses.filter(c => c['is-gpa-included'] === 'Yes' && c.grade && c.credit);
-  const realGPA = calcGPA(gpaCoursesAll);
-
-  // Overall GPA: all with grade and credit
-  const allGradedCourses = courses.filter(c => c.grade && c.credit && c.grade in GRADE_TO_GPV);
-  const overallGPA = calcGPA(allGradedCourses);
-
-  // Excluded
-  const excludedCourses = courses.filter(c => !c.grade || !c.credit || !(c.grade in GRADE_TO_GPV));
-
-  gpaRow.innerHTML = `
-    <div class="gpa-box">
-      <div class="gpa-val">${realGPA}</div>
-      <div class="gpa-lbl">Real GPA (GPA-Included Only)</div>
-    </div>
-    <div class="gpa-box" style="background:var(--clr-accent)">
-      <div class="gpa-val">${overallGPA}</div>
-      <div class="gpa-lbl">Overall GPA (All Graded)</div>
-    </div>
-    <div style="font-size:.8rem; color:var(--clr-muted); align-self:center; max-width:300px;">
-      <strong>GPA Formula:</strong> Σ(GPV × Credit) / Σ(Credit)<br>
-      Grade Point Values: A+/A=4.0, A-=3.7, B+=3.3, B=3.0, B-=2.7, C+=2.3, C=2.0, C-=1.7, D+=1.3, D=1.0, E=0.0
-    </div>`;
-
-  if (excludedCourses.length > 0) {
-    excluded.innerHTML = `<h3 style="margin-bottom:.5rem;font-size:.85rem;color:var(--clr-muted);">⚠️ Excluded from GPA (no grade or credit):</h3>
-      <ul style="list-style:disc;padding-left:1.2rem;font-size:.82rem;color:var(--clr-muted);">
-        ${excludedCourses.map(c => `<li>${c['course-code']||''} ${c.name||'Unknown'} – ${!c.grade?'no grade':''} ${!c.credit?'no credit':''}</li>`).join('')}
-      </ul>`;
-  } else {
-    excluded.innerHTML = '';
-  }
-}
-
-function calcGPA(courses) {
-  let weightedSum = 0, totalCredits = 0;
-  courses.forEach(c => {
-    const gpv = GRADE_TO_GPV[c.grade];
-    const cr  = parseFloat(c.credit);
-    if (gpv !== undefined && !isNaN(cr)) {
-      weightedSum  += gpv * cr;
-      totalCredits += cr;
-    }
-  });
-  if (totalCredits === 0) return '–';
-  return (weightedSum / totalCredits).toFixed(2);
-}
-
-/* Status table */
-function renderStatusTable(courses) {
-  const groups = groupBy(courses, c => c.status || 'Unknown');
-  const rows = Object.entries(groups).map(([status, list]) =>
-    `<tr><td>${status}</td><td>${list.length}</td><td>${sumCredits(list)}</td></tr>`
-  );
-  document.getElementById('statusTable').innerHTML =
-    `<thead><tr><th>Status</th><th>Courses</th><th>Credits</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Ongoing table */
-function renderOngoingTable(courses) {
-  const ongoing = courses.filter(c => c.status === 'Ongoing');
-  if (ongoing.length === 0) {
-    document.getElementById('ongoingTable').innerHTML = `<tbody><tr><td colspan="6" style="text-align:center;color:var(--clr-muted);padding:1rem">No ongoing courses</td></tr></tbody>`;
-    return;
-  }
-  const rows = ongoing.map(c =>
-    `<tr><td>${escHtml(c.name||'')}</td><td>${c.level||'–'}</td><td>${c.semester||'–'}</td><td>${c.credit||'–'}</td><td>${c.category||'–'}</td><td>${c.type||'–'}</td></tr>`
-  );
-  document.getElementById('ongoingTable').innerHTML =
-    `<thead><tr><th>Course</th><th>Level</th><th>Sem</th><th>Credits</th><th>Cat</th><th>Type</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Category table */
-function renderCategoryTable(courses) {
-  const groups = groupBy(courses, c => c.category || c.type || 'Unknown');
-  const rows = Object.entries(groups).sort((a,b) => a[0].localeCompare(b[0])).map(([cat, list]) =>
-    `<tr><td><span class="badge badge-blue">${escHtml(cat)}</span></td><td>${list.length}</td><td>${sumCredits(list)}</td><td><small>${list.map(c=>escHtml(c['course-code']||c.name||'')).join(', ')}</small></td></tr>`
-  );
-  document.getElementById('categoryTable').innerHTML =
-    `<thead><tr><th>Category</th><th>Total</th><th>Credits</th><th>Courses</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Level table */
-function renderLevelTable(courses) {
-  const groups = groupBy(courses, c => c.level || 'Unknown');
-  const rows = Object.entries(groups).sort((a,b) => String(a[0]).localeCompare(String(b[0]))).map(([lv, list]) =>
-    `<tr><td>${lv}</td><td>${list.length}</td><td>${sumCredits(list)}</td><td><small>${list.map(c=>escHtml(c['course-code']||c.name||'')).join(', ')}</small></td></tr>`
-  );
-  document.getElementById('levelTable').innerHTML =
-    `<thead><tr><th>Level</th><th>Total</th><th>Credits</th><th>Courses</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Grade table */
-function renderGradeTable(courses) {
-  const gradeOrder = ['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','E','–'];
-  const groups = groupBy(courses, c => c.grade || '–');
-  const rows = Object.entries(groups)
-    .sort((a,b) => (gradeOrder.indexOf(a[0]) - gradeOrder.indexOf(b[0])))
-    .map(([gr, list]) =>
-      `<tr><td><strong>${gr}</strong></td><td>${list.length}</td><td><small>${list.map(c=>escHtml(c['course-code']||c.name||'')).join(', ')}</small></td></tr>`
-  );
-  document.getElementById('gradeTable').innerHTML =
-    `<thead><tr><th>Grade</th><th>Total</th><th>Courses</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Course type table */
-function renderCourseTypeTable(courses) {
-  const groups = groupBy(courses, c => c['course-type'] || 'Unknown');
-  const rows = Object.entries(groups).map(([ct, list]) =>
-    `<tr><td>${ct}</td><td>${list.length}</td><td><small>${list.map(c=>escHtml(c['course-code']||c.name||'')).join(', ')}</small></td></tr>`
-  );
-  document.getElementById('courseTypeTable').innerHTML =
-    `<thead><tr><th>Course Type</th><th>Total</th><th>Courses</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* GPA inclusion table */
-function renderGPAIncTable(courses) {
-  const groups = groupBy(courses, c => c['is-gpa-included'] || 'Unknown');
-  const rows = Object.entries(groups).map(([inc, list]) =>
-    `<tr><td>${inc === 'Yes' ? '✅ Yes' : inc === 'No' ? '❌ No' : inc}</td><td>${list.length}</td><td><small>${list.map(c=>escHtml(c['course-code']||c.name||'')).join(', ')}</small></td></tr>`
-  );
-  document.getElementById('gpaIncTable').innerHTML =
-    `<thead><tr><th>GPA Included</th><th>Total</th><th>Courses</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Missing properties table */
-function renderMissingTable(courses) {
-  const fields = ['level','type','credit','semester','duration','category','year-taken','course-code','grade','status'];
-  const rows = courses.map(c => {
-    const missing = fields.filter(f => !c[f] || c[f] === '').map(f => fieldLabel(f));
-    if (missing.length === 0) return null;
-    return `<tr class="hl-missing">
-      <td>${escHtml(c.name||c['course-code']||'Unknown')}</td>
-      <td>${c.level||'–'}</td><td>${c.type||'–'}</td><td>${c.credit||'–'}</td>
-      <td>${c.semester||'–'}</td><td>${c.duration||'–'}</td><td>${c.category||'–'}</td>
-      <td>${c['year-taken']||'–'}</td><td>${c['course-code']||'–'}</td>
-      <td>${c.grade||'–'}</td><td>${c.status||'–'}</td>
-      <td>${missing.join(' · ')}</td>
-    </tr>`;
-  }).filter(Boolean);
-
-  if (rows.length === 0) {
-    document.getElementById('missingTable').innerHTML = `<tbody><tr><td style="text-align:center;padding:1rem;color:var(--clr-success)">✅ No missing properties!</td></tr></tbody>`;
-    return;
-  }
-  document.getElementById('missingTable').innerHTML =
-    `<thead><tr><th>Course</th><th>Level</th><th>Type</th><th>Credit</th><th>Sem</th>
-      <th>Duration</th><th>Cat</th><th>Year</th><th>Code</th><th>Grade</th><th>Status</th><th>Missing</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Year filter */
-function populateYearFilter(courses) {
-  const years = [...new Set(courses.map(c => c['year-taken']).filter(Boolean))].sort();
-  const sel   = document.getElementById('yearSelect');
-  const cur   = sel.value;
-  sel.innerHTML = `<option value="">– All Years –</option>` + years.map(y => `<option${y==cur?' selected':''}>${y}</option>`).join('');
-}
-
-function renderYearTable() {
-  const courses = getAllCourses();
-  const yr = document.getElementById('yearSelect').value;
-  const filtered = yr ? courses.filter(c => String(c['year-taken']) === yr) : courses;
-  if (filtered.length === 0) {
-    document.getElementById('yearTable').innerHTML = `<tbody><tr><td style="text-align:center;padding:1rem;color:var(--clr-muted)">No courses for this year</td></tr></tbody>`;
-    return;
-  }
-  const rows = filtered.map(c =>
-    `<tr><td>${escHtml(c.name||c['course-code']||'')}</td><td>${c.semester||'–'}</td><td>${c.credit||'–'}</td><td>${c.status||'–'}</td></tr>`
-  );
-  document.getElementById('yearTable').innerHTML =
-    `<thead><tr><th>Course</th><th>Sem</th><th>Credits</th><th>Status</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* Property inventory */
-function renderInventoryTable(courses) {
-  const propDefs = [
-    { key:'level',           label:'Level' },
-    { key:'type',            label:'Type' },
-    { key:'credit',          label:'Credit' },
-    { key:'semester',        label:'Semester' },
-    { key:'status',          label:'Status' },
-    { key:'duration',        label:'Duration' },
-    { key:'category',        label:'Category' },
-    { key:'grade',           label:'Grade' },
-    { key:'course-code',     label:'course-code' },
-    { key:'year-taken',      label:'year-taken' },
-    { key:'is-gpa-included', label:'is-gpa-included' },
-    { key:'course-type',     label:'course-type' },
-  ];
-  const total = courses.length;
-  const rows = propDefs.map(p => {
-    const used   = courses.filter(c => c[p.key] && c[p.key] !== '').length;
-    const unique = [...new Set(courses.map(c=>c[p.key]).filter(Boolean))].sort().join(', ');
-    return `<tr><td>${p.label}</td><td>${used} / ${total}</td><td><small>${escHtml(unique)}</small></td></tr>`;
-  });
-  document.getElementById('inventoryTable').innerHTML =
-    `<thead><tr><th>Property</th><th>Used in</th><th>Unique values</th></tr></thead>
-     <tbody>${rows.join('')}</tbody>`;
-}
-
-/* ════════════════════════════════════════════════════════════
-   QUEUE LIVE STATISTICS
-════════════════════════════════════════════════════════════ */
-function renderQueueStats() {
-  const body = document.getElementById('queueStatsBody');
-  const q    = queueCourses;
-
-  if (q.length === 0) {
-    body.innerHTML = '<div class="queue-stats-empty">Add courses to the queue to see live statistics.</div>';
-    return;
-  }
-
-  // ── top chips ────────────────────────────────────────────
-  const totalCredits     = sumCredits(q);
-  const compulsoryCount  = q.filter(c => c['course-type'] === 'Compulsory').length;
-  const electiveCount    = q.filter(c => c['course-type'] === 'Elective').length;
-
-  // ── by category ──────────────────────────────────────────
-  const catGroups = groupBy(q, c => c.category || c.type || '–');
-  const catRows   = Object.entries(catGroups)
-    .sort((a,b) => b[1].length - a[1].length)
-    .map(([cat, list]) =>
-      `<tr><td><span class="q-pill">${escHtml(cat)}</span></td>
-           <td>${list.length}</td>
-           <td>${sumCredits(list)}</td></tr>`
-    ).join('');
-
-  // ── by level ─────────────────────────────────────────────
-  const lvlGroups = groupBy(q, c => c.level || '–');
-  const lvlRows   = Object.entries(lvlGroups)
-    .sort((a,b) => String(a[0]).localeCompare(String(b[0])))
-    .map(([lv, list]) =>
-      `<tr><td><strong>Level ${escHtml(lv)}</strong></td>
-           <td>${list.length}</td>
-           <td>${sumCredits(list)}</td></tr>`
-    ).join('');
-
-  // ── by course type ───────────────────────────────────────
-  const ctGroups = groupBy(q, c => c['course-type'] || '–');
-  const ctRows   = Object.entries(ctGroups)
-    .map(([ct, list]) =>
-      `<tr><td><span class="q-pill ${ct.toLowerCase()}">${escHtml(ct)}</span></td>
-           <td>${list.length}</td>
-           <td>${sumCredits(list)}</td></tr>`
-    ).join('');
-
-  body.innerHTML = `
-    <div class="queue-top-stats">
-      <div class="q-chip">
-        <div class="q-val">${q.length}</div>
-        <div class="q-lbl">Total Courses</div>
-      </div>
-      <div class="q-chip accent">
-        <div class="q-val">${totalCredits}</div>
-        <div class="q-lbl">Total Credits</div>
-      </div>
-      <div class="q-chip success">
-        <div class="q-val">${compulsoryCount}</div>
-        <div class="q-lbl">Compulsory</div>
-      </div>
-      <div class="q-chip warn">
-        <div class="q-val">${electiveCount}</div>
-        <div class="q-lbl">Elective</div>
-      </div>
-    </div>
-
-    <div class="queue-breakdown-row">
-      <div class="q-breakdown">
-        <div class="q-breakdown-title">📂 By Category</div>
-        <table>
-          <thead><tr><th>Category</th><th>Courses</th><th>Credits</th></tr></thead>
-          <tbody>${catRows || '<tr><td colspan="3" style="color:var(--clr-muted);text-align:center">No data</td></tr>'}</tbody>
-        </table>
-      </div>
-
-      <div class="q-breakdown">
-        <div class="q-breakdown-title">📶 By Level</div>
-        <table>
-          <thead><tr><th>Level</th><th>Courses</th><th>Credits</th></tr></thead>
-          <tbody>${lvlRows || '<tr><td colspan="3" style="color:var(--clr-muted);text-align:center">No data</td></tr>'}</tbody>
-        </table>
-      </div>
-
-      <div class="q-breakdown">
-        <div class="q-breakdown-title">🏷 By Course Type</div>
-        <table>
-          <thead><tr><th>Type</th><th>Courses</th><th>Credits</th></tr></thead>
-          <tbody>${ctRows || '<tr><td colspan="3" style="color:var(--clr-muted);text-align:center">No data</td></tr>'}</tbody>
-        </table>
-      </div>
-    </div>`;
-}
-
-/* ════════════════════════════════════════════════════════════
-   HELPERS
-════════════════════════════════════════════════════════════ */
-function sumCredits(list) {
-  return list.reduce((s, c) => s + (parseFloat(c.credit) || 0), 0);
-}
-function groupBy(arr, keyFn) {
-  return arr.reduce((acc, item) => {
-    const k = keyFn(item);
-    (acc[k] = acc[k] || []).push(item);
-    return acc;
-  }, {});
-}
-function pct(val, total) {
-  return total === 0 ? 0 : Math.min(100, Math.round((val / total) * 100));
-}
-function escHtml(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function fieldLabel(key) {
-  const f = COURSE_FIELDS.find(x => x.key === key);
-  return f ? f.label : key;
-}
-
-/* Toast */
-function showToast(msg, type = '') {
-  const container = document.getElementById('toastContainer');
-  const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
-  toast.textContent = msg;
-  container.appendChild(toast);
-  setTimeout(() => { toast.style.opacity='0'; toast.style.transform='translateX(100%)'; toast.style.transition='.3s'; }, 2800);
-  setTimeout(() => toast.remove(), 3200);
-}
-
-/* ════════════════════════════════════════════════════════════
-   BOOT
-════════════════════════════════════════════════════════════ */
-init();
-</script>
 </body>
 </html>
