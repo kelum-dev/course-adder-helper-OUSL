@@ -3,7 +3,7 @@
  * queue. Edits write straight into the store; rows are highlighted when
  * critical values are missing or a converted level/credit is set.
  */
-import { TABLE_FIELDS } from '../core/config.js';
+import { TABLE_FIELDS, TYPE_CODES } from '../core/config.js';
 import { courseLabel, hasConversion, isMissingCritical } from '../core/course.js';
 import * as store from '../core/store.js';
 import { escHtml } from '../utils/dom.js';
@@ -60,6 +60,13 @@ export function createCourseTable({ source, table, emptyText, onEdit }) {
     const row = control.closest('tr');
     const index = Number(row.dataset.index);
     store.updateField(source, index, control.dataset.key, control.value);
+
+    // Keep the category in step with the type code, as the forms do.
+    const categoryName = control.dataset.key === 'type' && TYPE_CODES[control.value];
+    if (categoryName) {
+      store.updateField(source, index, 'category', categoryName);
+      row.querySelector('[data-key="category"]').value = categoryName;
+    }
     applyHighlight(row, store.getCourse(source, index));
   });
 

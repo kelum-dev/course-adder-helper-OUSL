@@ -11,15 +11,18 @@ import { openEditModal } from './edit-modal.js';
 import { showToast } from './toast.js';
 
 async function handleFile(file) {
+  let courses;
   try {
-    const courses = await readCoursesFile(file);
-    const existing = store.getCourses(store.SOURCES.REGISTERED).length;
-    if (existing > 0 && !confirm(`Replace the ${existing} registered courses currently loaded?`)) return;
-    store.setRegistered(courses);
-    showToast(`Loaded ${courses.length} courses from ${file.name}`, 'success');
+    courses = await readCoursesFile(file);
   } catch (err) {
     showToast(`Could not read ${file.name}: ${err.message}`, 'error');
+    return;
   }
+  // Outside the try: a rendering bug must not be reported as a bad file.
+  const existing = store.getCourses(store.SOURCES.REGISTERED).length;
+  if (existing > 0 && !confirm(`Replace the ${existing} registered courses currently loaded?`)) return;
+  store.setRegistered(courses);
+  showToast(`Loaded ${courses.length} courses from ${file.name}`, 'success');
 }
 
 function initUploadZone() {

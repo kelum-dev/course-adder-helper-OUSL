@@ -72,8 +72,12 @@ export function initQueueView() {
   });
 
   $('btnRegisterAll').addEventListener('click', () => {
-    const count = store.registerQueue();
-    showToast(`${count} course(s) registered`, 'success');
+    const { added, skipped } = store.registerQueue();
+    if (added > 0) showToast(`${added} course(s) registered`, 'success');
+    if (skipped.length > 0) {
+      const codes = skipped.map(c => c['course-code']).join(', ');
+      showToast(`Already registered, left in the queue: ${codes}`, 'warn');
+    }
   });
 
   $('btnClearQueue').addEventListener('click', () => {

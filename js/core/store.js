@@ -70,14 +70,28 @@ export function clearQueue() {
   emit(SOURCES.QUEUE);
 }
 
-/** Move every queued course into the registered list. */
+/**
+ * Move queued courses into the registered list. A course whose code is
+ * already registered (e.g. its code was edited in the queue, or a new file
+ * was uploaded after it was queued) is skipped and stays in the queue.
+ * @returns {{ added: number, skipped: object[] }}
+ */
 export function registerQueue() {
-  const count = lists.queue.length;
-  lists.registered.push(...lists.queue);
-  lists.queue = [];
+  const isRegistered = course => lists.registered.some(r => sameCode(r['course-code'], course['course-code']));
+  const skipped = [];
+  let added = 0;
+  for (const course of lists.queue) {
+    if (isRegistered(course)) {
+      skipped.push(course);
+    } else {
+      lists.registered.push(course);
+      added++;
+    }
+  }
+  lists.queue = skipped;
   emit(SOURCES.QUEUE);
-  emit(SOURCES.REGISTERED);
-  return count;
+  if (added > 0) emit(SOURCES.REGISTERED);
+  return { added, skipped };
 }
 
 /* ── Predefined course list ────────────────────────── */

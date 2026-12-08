@@ -15,6 +15,34 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
+## Testing
+
+Tests use Node's built-in test runner (Node 22+); there are no npm
+dependencies to install.
+
+```bash
+npm test            # everything
+npm run test:unit   # logic only, fast
+npm run test:e2e    # drives the real app in headless Chromium/Chrome
+```
+
+The browser tests look for `chromium-browser`, `chromium` or `google-chrome`
+on your PATH (or set `CHROME_PATH`) and are skipped if none is found.
+
+```
+test/
+  unit/         course rules, GPA, store, file reading, helpers, courses-db.json integrity
+  e2e/
+    harness.js  serves the app, launches the browser, drives it over DevTools
+    app.test.js upload, editing, add form, autocomplete, queue, edit modal,
+                statistics, download, HTML-injection scenarios
+  fixtures/     sample registered-courses file with hand-checked statistics
+```
+
+The test "values agree with the course-code rule" is marked *todo*: it lists
+entries in `data/courses-db.json` whose credit or GPA flag differs from what
+the course code implies, for review rather than failing the run.
+
 ## Project structure
 
 ```

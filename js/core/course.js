@@ -3,10 +3,11 @@
  * validation checks. No DOM access here.
  */
 import {
-  COURSE_FIELDS, CRITICAL_FIELDS, KEY_ALIASES, TYPE_CODES,
+  COURSE_FIELDS, CRITICAL_FIELDS, FIELD_BY_KEY, GRADE_POINTS, KEY_ALIASES, TYPE_CODES,
 } from './config.js';
 
 const NUMERIC_KEYS = new Set(COURSE_FIELDS.filter(f => f.numeric).map(f => f.key));
+const optionValues = field => field.options.map(o => (typeof o === 'object' ? o.value : o));
 
 export const isBlank = v => v === undefined || v === null || String(v).trim() === '';
 
@@ -24,27 +25,55 @@ export function coerceFieldValue(key, value) {
   return Number.isFinite(n) ? n : value;
 }
 
-/** "A⁺" → "A+", "B–" → "B-", "-" → "" */
+/**
+ * Match a fixed-choice value to its option regardless of case/spacing,
+ * e.g. "completed" → "Completed", "1 semester" → "1 Semester".
+ * Values that match no option are returned unchanged.
+ */
+function canonicalOption(key, value) {
+  const field = FIELD_BY_KEY[key];
+  if (field?.control !== 'select' || typeof value !== 'string') return value;
+  const wanted = value.trim().toLowerCase();
+  return optionValues(field).find(o => String(o).toLowerCase() === wanted) ?? value;
+}
+
+/** "A⁺" → "A+", "B–"/"B−" → "B-", "a" → "A", "-" → "". Unknown grades are kept as written. */
 function normalizeGrade(grade) {
-  const g = String(grade).trim().replace('⁺', '+').replace(/[⁻–—]/, '-').toUpperCase();
-  return g === '-' ? '' : g;
+  const g = String(grade).trim().replace('⁺', '+').replace(/[⁻–—−]/, '-');
+  if (g === '-') return '';
+  return Object.hasOwn(GRADE_POINTS, g.toUpperCase()) ? g.toUpperCase() : g;
 }
 
 const isTypeCode = v => typeof v === 'string' && v.trim().length === 1 && v.trim().toUpperCase() in TYPE_CODES;
 
+/** "Industrial" → "I" */
+const typeCodeForName = name =>
+  Object.keys(TYPE_CODES).find(code => TYPE_CODES[code].toLowerCase() === String(name).trim().toLowerCase());
+
 /**
  * "type" holds the one-letter code (I, X, M…) and "category" the full name
- * (Industrial, Engineering…). Some files have them the other way round,
- * so swap them when that is detected, then fill a missing category.
+ * (Industrial, Engineering…). Some files have them the other way round, or
+ * only give the name, so fix those cases and fill a missing category.
  */
 function reconcileTypeAndCategory(course) {
   if (!isTypeCode(course.type) && isTypeCode(course.category)) {
     [course.type, course.category] = [course.category, course.type];
   }
+  if (!isBlank(course.type) && !isTypeCode(course.type) && typeCodeForName(course.type)) {
+    if (isBlank(course.category)) course.category = TYPE_CODES[typeCodeForName(course.type)];
+    course.type = typeCodeForName(course.type);
+  }
   if (isTypeCode(course.type)) {
     course.type = course.type.trim().toUpperCase();
     if (isBlank(course.category)) course.category = TYPE_CODES[course.type];
   }
+}
+
+/** Clean one value according to its field. */
+function normalizeValue(key, value) {
+  if (key === 'is-gpa-included' && typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (key === 'grade') return isBlank(value) ? '' : normalizeGrade(value);
+  return canonicalOption(key, coerceFieldValue(key, value));
 }
 
 /** Turn one raw object (uploaded JSON or predefined DB entry) into a clean course. */
@@ -53,10 +82,9 @@ export function normalizeCourse(raw) {
   for (const [rawKey, rawValue] of Object.entries(raw ?? {})) {
     const key = normalizeKey(rawKey);
     // When two spellings map to the same key, the first non-empty value wins.
-    if (isBlank(course[key])) course[key] = coerceFieldValue(key, rawValue);
+    if (isBlank(course[key])) course[key] = normalizeValue(key, rawValue);
   }
   if (!isBlank(course['course-code'])) course['course-code'] = String(course['course-code']).trim().toUpperCase();
-  if (!isBlank(course.grade)) course.grade = normalizeGrade(course.grade);
   reconcileTypeAndCategory(course);
   return course;
 }

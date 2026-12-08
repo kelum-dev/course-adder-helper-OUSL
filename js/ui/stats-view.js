@@ -47,7 +47,8 @@ function renderGroupTable(id, { heading, keyFn, sort, formatKey = cell, withCred
 /* ── Sections ──────────────────────────────────────── */
 
 function renderProgress(courses) {
-  const target = Number($('totalCreditsTarget').value) || DEFAULT_TARGET_CREDITS;
+  const entered = Number($('totalCreditsTarget').value);
+  const target = entered > 0 ? entered : DEFAULT_TARGET_CREDITS;
   const completed = sumCredits(byStatus(courses, 'Completed'));
   const ongoing = sumCredits(byStatus(courses, 'Ongoing'));
   const remaining = Math.max(0, target - completed - ongoing);
@@ -187,7 +188,7 @@ export function renderStats() {
   renderGroupTable('categoryTable', {
     heading: 'Category',
     keyFn: c => c.type || 'Unknown',
-    sort: (a, b) => a.localeCompare(b),
+    sort: naturalCompare, // keys aren't always strings (e.g. a numeric type in an uploaded file)
     formatKey: t => `<span class="badge badge-blue">${escHtml(t)}</span> ${escHtml(TYPE_CODES[t] ?? '')}`,
   });
   renderGroupTable('levelTable', { heading: 'Level', keyFn: c => c.level || 'Unknown', sort: naturalCompare });
