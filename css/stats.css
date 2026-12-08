@@ -1,0 +1,170 @@
+/* ═══════════════════════════════════════════════════
+   Statistics views: stat cards, credit progress, GPA,
+   year filter, and the live queue statistics panel
+═══════════════════════════════════════════════════ */
+
+/* ── Stat cards ────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.stat-card {
+  background: var(--clr-surface);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.stat-card .stat-val { font-size: 2rem; font-weight: 700; color: var(--clr-primary); }
+.stat-card .stat-lbl { font-size: .78rem; color: var(--clr-muted); margin-top: .2rem; }
+.stat-card.success .stat-val { color: var(--clr-success); }
+.stat-card.warn    .stat-val { color: var(--clr-warn); }
+.stat-card.danger  .stat-val { color: var(--clr-danger); }
+
+/* ── Credit progress ───────────────────────────────── */
+.progress-wrap {
+  background: var(--clr-surface-2);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius);
+  padding: 1rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.total-credits-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.total-credits-row label { font-weight: 600; font-size: .85rem; }
+.total-credits-row input {
+  width: 90px; padding: .4rem .6rem;
+  border: 1px solid var(--clr-border); border-radius: var(--radius-sm); font-size: .9rem;
+}
+.progress-label {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
+  margin-bottom: .4rem; font-size: .85rem; font-weight: 500;
+}
+.progress-bar-container {
+  height: 22px;
+  border-radius: 11px;
+  background: var(--clr-track);
+  overflow: hidden;
+  display: flex;
+}
+.progress-seg {
+  height: 100%;
+  transition: width .5s ease;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .7rem; font-weight: 700; color: #fff;
+  overflow: hidden;
+}
+.progress-seg.completed { background: var(--clr-success); }
+.progress-seg.ongoing   { background: var(--clr-accent); }
+.progress-legend { display: flex; gap: 1rem; margin-top: .5rem; flex-wrap: wrap; }
+.progress-legend span { display: flex; align-items: center; gap: .4rem; font-size: .78rem; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.completed { background: var(--clr-success); }
+.dot.ongoing   { background: var(--clr-accent); }
+.dot.remaining { background: var(--clr-track); border: 1px solid var(--clr-border); }
+
+/* ── GPA ───────────────────────────────────────────── */
+.gpa-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin-bottom: 1rem; }
+.gpa-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--clr-primary);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: .75rem 1.5rem;
+  min-width: 110px;
+}
+.gpa-box.accent  { background: var(--clr-accent); }
+.gpa-box .gpa-val { font-size: 2.2rem; font-weight: 700; line-height: 1; }
+.gpa-box .gpa-lbl { font-size: .72rem; opacity: .8; margin-top: .2rem; }
+.gpa-formula { font-size: .8rem; color: var(--clr-muted); align-self: center; max-width: 320px; }
+.gpa-excluded { margin-top: 1rem; }
+.gpa-excluded h3 { margin-bottom: .5rem; font-size: .85rem; color: var(--clr-muted); text-transform: none; }
+.gpa-excluded ul { list-style: disc; padding-left: 1.2rem; font-size: .82rem; color: var(--clr-muted); }
+
+/* ── Year filter ───────────────────────────────────── */
+.year-filter { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.year-filter select {
+  padding: .4rem .7rem; border: 1px solid var(--clr-border);
+  border-radius: var(--radius-sm); font-size: .84rem;
+}
+
+/* ── Live queue statistics ─────────────────────────── */
+.queue-stats-header {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .75rem 1.25rem;
+  background: var(--clr-surface-2);
+  border-bottom: 1px solid var(--clr-border);
+  font-weight: 600;
+  font-size: .9rem;
+  color: var(--clr-primary);
+}
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--clr-success);
+  animation: pulse-dot 1.6s infinite;
+}
+@keyframes pulse-dot {
+  0%   { box-shadow: 0 0 0 0 rgba(42, 157, 107, .5); }
+  70%  { box-shadow: 0 0 0 6px rgba(42, 157, 107, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(42, 157, 107, 0); }
+}
+.queue-stats-body  { padding: 1rem 1.25rem; }
+.queue-stats-empty { text-align: center; padding: 1.2rem; color: var(--clr-muted); font-size: .85rem; }
+
+.queue-top-stats { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.q-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--clr-primary-lt);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius);
+  padding: .6rem 1.1rem;
+  min-width: 110px;
+  flex: 1;
+}
+.q-chip .q-val { font-size: 1.6rem; font-weight: 700; color: var(--clr-primary); line-height: 1.1; }
+.q-chip .q-lbl { font-size: .72rem; color: var(--clr-muted); margin-top: .15rem; text-align: center; }
+.q-chip.accent  .q-val { color: var(--clr-accent); }
+.q-chip.success .q-val { color: var(--clr-success); }
+.q-chip.warn    .q-val { color: var(--clr-warn); }
+
+.queue-breakdown-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+.q-breakdown { border: 1px solid var(--clr-border); border-radius: var(--radius-sm); overflow: hidden; }
+.q-breakdown-title {
+  background: var(--clr-primary);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .35rem .7rem;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.q-breakdown table { font-size: .78rem; }
+.q-breakdown th { background: #3b6fa022; color: var(--clr-primary); font-size: .72rem; padding: .3rem .6rem; }
+.q-breakdown td { padding: .3rem .6rem; }
+.q-pill {
+  display: inline-block;
+  background: var(--clr-primary-lt);
+  color: var(--clr-primary);
+  border-radius: 20px;
+  padding: .05rem .4rem;
+  font-size: .7rem;
+  font-weight: 600;
+}
+.q-pill.compulsory { background: #cce5ff; color: #0a3d78; }
+.q-pill.elective   { background: #d4edda; color: #1a5c2f; }
+
+@media (max-width: 600px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+}

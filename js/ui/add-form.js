@@ -1,0 +1,133 @@
+/**
+ * "Add New Course" form. Generated from COURSE_FIELDS, with autocomplete
+ * from the predefined course list and auto-fill from the course code.
+ */
+import { COURSE_FIELDS } from '../core/config.js';
+import { deriveFromCode, isBlank, normalizeCourse } from '../core/course.js';
+import * as store from '../core/store.js';
+import { $, escHtml } from '../utils/dom.js';
+import { attachAutocomplete } from './autocomplete.js';
+import { linkTypeToCategory, readFormValues, renderFormGroup } from './field-controls.js';
+import { showToast } from './toast.js';
+
+const ID_PREFIX = 'add-';
+const AUTOCOMPLETE_KEYS = new Set(['course-code', 'name']);
+
+/** Fields filled automatically (from the code). They may be overwritten again until the user edits them. */
+const autoFilled = new Set();
+
+const control = key => $(`${ID_PREFIX}${key}`);
+
+function setField(key, value, { onlyIfAuto = false } = {}) {
+  const el = control(key);
+  if (!el) return;
+  if (onlyIfAuto && el.value !== '' && !autoFilled.has(key)) return; // respect user input
+  el.value = value ?? '';
+  autoFilled.add(key);
+}
+
+/** Copy a predefined course into the form, keeping user-entered status, grade and year. */
+function fillFromPredefined(course) {
+  for (const field of COURSE_FIELDS) {
+    if (!isBlank(course[field.key])) setField(field.key, course[field.key]);
+  }
+}
+
+function fillFromCode(code) {
+  for (const [key, value] of Object.entries(deriveFromCode(code))) {
+    setField(key, value, { onlyIfAuto: true });
+  }
+}
+
+function setHiddenFieldsVisible(visible) {
+  document.querySelectorAll('#addFields [data-hidden-field]').forEach(g => { g.hidden = !visible; });
+  $('btnToggleHidden').textContent = visible ? '🔼 Hide Hidden Fields' : '🔽 Show Hidden Fields';
+  $('btnToggleHidden').setAttribute('aria-expanded', String(visible));
+}
+
+function clearForm() {
+  $('addCourseForm').reset();
+  autoFilled.clear();
+}
+
+/** Validate and add the form's course to the queue. */
+function submit() {
+  const course = normalizeCourse(readFormValues(ID_PREFIX));
+  const code = course['course-code'];
+
+  if (isBlank(code) || isBlank(course.name)) {
+    showToast('Course Code and Course Name are required', 'warn');
+    return;
+  }
+
+  const existing = store.findExisting(code);
+  if (existing) {
+    const where = existing.source === store.SOURCES.QUEUE ? 'queue' : 'registered courses';
+    showToast(`${code} is already in the ${where}`, 'error');
+    return;
+  }
+
+  if (!store.findPredefined(code)
+      && !confirm(`${code} is not in the predefined course list.\nAdd it anyway?`)) {
+    return;
+  }
+
+  store.addToQueue(course);
+  clearForm();
+  control('course-code').focus();
+  showToast(`"${course.name}" added to queue`, 'success');
+}
+
+function initAutocomplete() {
+  const predefined = store.getPredefined;
+
+  attachAutocomplete({
+    input: control('course-code'),
+    dropdown: $('dropCode'),
+    search: q => (q ? predefined().filter(c => c['course-code'].includes(q.toUpperCase())) : []),
+    renderItem: c => `<strong>${escHtml(c['course-code'])}</strong><span class="sub"> – ${escHtml(c.name)}</span>`,
+    onSelect: fillFromPredefined,
+  });
+
+  attachAutocomplete({
+    input: control('name'),
+    dropdown: $('dropName'),
+    search: q => (q.length >= 2 ? predefined().filter(c => String(c.name ?? '').toLowerCase().includes(q.toLowerCase())) : []),
+    renderItem: c => `<strong>${escHtml(c.name)}</strong><span class="sub"> – ${escHtml(c['course-code'])}</span>`,
+    onSelect: fillFromPredefined,
+  });
+}
+
+export function initAddForm() {
+  $('addFields').innerHTML = COURSE_FIELDS.map(field => {
+    if (!AUTOCOMPLETE_KEYS.has(field.key)) return renderFormGroup(field, '', ID_PREFIX);
+    const dropId = field.key === 'name' ? 'dropName' : 'dropCode';
+    return renderFormGroup(field, '', ID_PREFIX, {
+      groupClass: 'autocomplete-wrap',
+      extraHtml: `<div class="autocomplete-dropdown" id="${dropId}" hidden></div>`,
+    });
+  }).join('');
+
+  setHiddenFieldsVisible(false);
+  linkTypeToCategory(ID_PREFIX);
+  initAutocomplete();
+
+  control('course-code').addEventListener('input', e => fillFromCode(e.target.value));
+
+  // Once the user touches an auto-filled field it's theirs.
+  $('addFields').addEventListener('input', e => {
+    const key = e.target.id?.slice(ID_PREFIX.length);
+    if (key !== 'course-code') autoFilled.delete(key);
+  });
+
+  $('addCourseForm').addEventListener('submit', e => {
+    e.preventDefault();
+    submit();
+  });
+  $('addCourseForm').addEventListener('reset', () => autoFilled.clear());
+
+  $('btnToggleHidden').addEventListener('click', () => {
+    const hiddenNow = document.querySelector('#addFields [data-hidden-field]').hidden;
+    setHiddenFieldsVisible(hiddenNow);
+  });
+}
