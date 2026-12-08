@@ -1,0 +1,435 @@
+# Course Adder Helper – Developer Documentation
+
+This document covers how the app is organised, how data moves through it,
+and the rules it applies to courses and GPA. For a quick start, see
+[README.md](../README.md).
+
+---
+
+## 1. Overview
+
+Course Adder Helper is a backend-free, single-page web app for students of
+the Open University of Sri Lanka (OUSL). It runs entirely in the browser
+using plain HTML, CSS and JavaScript ES modules, with no framework and no
+build step. You can use it to:
+
+1. **Upload** a JSON file of registered courses.
+2. **View and edit** them in an inline-editable table, or edit every field in a popup.
+3. **Add new courses** through a form. Suggestions come from a predefined course list, and some fields fill in automatically from the course code.
+4. **Queue** new courses, see live statistics for the queue, then **register** them into the main list.
+5. **Download** the updated list as JSON.
+6. **View statistics**: credit progress, Real and Overall GPA, breakdowns by status, category, level, grade, course type and GPA inclusion, missing properties, a per-year view and a property inventory.
+
+Data is held only in memory. Reloading the page clears everything, so
+download the JSON to keep your changes.
+
+---
+
+## 2. Running the app
+
+ES modules and `fetch('data/courses-db.json')` don't work from `file://`,
+so the app must be served over HTTP:
+
+```bash
+python3 -m http.server 8000      # or: npm start
+# open http://localhost:8000
+```
+
+If `index.html` is opened directly from disk, a banner at the top of the
+page explains this.
+
+**Requirements:** any modern browser. Node.js 22+ is needed only to run the tests.
+
+---
+
+## 3. File structure
+
+```
+Course Adder Helper/
+├── index.html                 Page markup only: tabs, containers, modal, toast area
+├── package.json               npm scripts (start, test, test:unit, test:e2e); no dependencies
+├── README.md                  Quick start
+├── docs/
+│   └── DOCUMENTATION.md       This file
+├── css/
+│   ├── base.css               Design tokens (colours, radii, shadows), reset, header, tabs, layout
+│   ├── components.css         Cards, buttons, badges, forms, tables, autocomplete, modal, toast
+│   └── stats.css              Statistics tab and live queue statistics
+├── data/
+│   └── courses-db.json        Predefined course list (36 courses) used for suggestions
+├── js/
+│   ├── main.js                Entry point: initialises every view, loads the course list
+│   ├── core/                  Pure logic, no DOM access (unit-testable in Node)
+│   │   ├── config.js          Course schema, type codes, grade points, constants
+│   │   ├── course.js          Normalisation, code parsing, validation helpers
+│   │   ├── gpa.js             GPA calculation and exclusion rules
+│   │   └── store.js           Application state + change notifications
+│   ├── services/
+│   │   └── file-io.js         Reading uploads, fetching JSON, downloading files
+│   ├── ui/                    One module per part of the page
+│   │   ├── tabs.js            Tab switching
+│   │   ├── toast.js           Notifications
+│   │   ├── field-controls.js  Builds inputs/selects from the schema
+│   │   ├── course-table.js    Inline-editable table (registered list and queue)
+│   │   ├── registered-view.js Upload zone, registered table, download
+│   │   ├── add-form.js        Add-course form, auto-fill, validation
+│   │   ├── autocomplete.js    Suggestion dropdown with keyboard support
+│   │   ├── queue-view.js      Queue table, live queue stats, Register/Clear
+│   │   ├── edit-modal.js      Edit-all-fields popup
+│   │   └── stats-view.js      Statistics tab
+│   └── utils/
+│       ├── dom.js             $, escHtml, cell
+│       └── collections.js     groupBy, sumCredits, percent, naturalCompare, uniqueSorted
+└── test/
+    ├── unit/                  Logic tests (Node's built-in test runner)
+    ├── e2e/                   Browser tests over the Chrome DevTools Protocol
+    │   ├── harness.js
+    │   └── app.test.js
+    └── fixtures/
+        └── registered-courses.json
+```
+
+### Layering rules
+
+| Layer | May import | Must not |
+|---|---|---|
+| `core/` | other `core/` modules | touch the DOM or `window` |
+| `services/` | nothing from the app | know about views |
+| `utils/` | nothing | – |
+| `ui/` | `core/`, `services/`, `utils/`, other `ui/` | change state other than through `store.js` |
+| `main.js` | everything | contain logic beyond wiring |
+
+Because `core/` never touches the DOM, its modules can be imported directly
+by the Node unit tests.
+
+---
+
+## 4. Architecture
+
+### 4.1 Start-up (`js/main.js`)
+
+```
+initTabs → initEditModal → initRegisteredView → initAddForm
+        → initQueueView → initStatsView → loadPredefinedCourses()
+```
+
+`loadPredefinedCourses` fetches `data/courses-db.json` and passes it to
+`store.setPredefined`. If the fetch fails, a warning toast appears. The app
+still works, but without suggestions.
+
+### 4.2 State and events (`js/core/store.js`)
+
+Everything the app knows lives in one module:
+
+| State | Contents |
+|---|---|
+| `registered` | Courses from the uploaded file plus registered ones |
+| `queue` | Courses added through the form, not yet registered |
+| `predefined` | Normalised `courses-db.json` |
+
+Every change goes through a store function, which then notifies its
+subscribers:
+
+```js
+store.subscribe((source, reason) => { ... });
+// source: 'registered' | 'queue'
+// reason: 'field' (one inline cell edit) | 'list' (anything else)
+```
+
+| Function | Effect | Emits |
+|---|---|---|
+| `setRegistered(raw)` | Normalises and replaces the registered list | registered / list |
+| `addToQueue(course)` | Appends a course to the queue | queue / list |
+| `updateField(src, i, key, value)` | Sets one value, converting numbers | src / **field** |
+| `updateCourse(src, i, changes)` | Sets several values (edit modal) | src / list |
+| `removeCourse(src, i)` | Deletes a course | src / list |
+| `clearQueue()` | Empties the queue | queue / list |
+| `registerQueue()` | Moves queued courses into the registered list and skips codes that are already registered | queue (and registered if any were added) |
+| `findExisting(code)` | Looks for a code in either list | – |
+| `findPredefined(code)` | Looks for a code in the predefined list | – |
+
+**Why `'field'` exists:** when you type in a table cell, the store updates
+but the table does **not** re-render, because that would destroy the input
+you are typing in and lose focus. Views that show derived data, such as
+headers and statistics, still update on every change.
+
+### 4.3 Who listens to what
+
+| View | Re-renders on |
+|---|---|
+| Registered table | `registered`, except `field` |
+| Registered header (count, missing, converted, download button) | any `registered` change |
+| Queue table | `queue`, except `field` |
+| Queue header and live stats | any `queue` change |
+| Statistics tab | any `registered` change |
+
+### 4.4 Schema-driven UI
+
+`COURSE_FIELDS` in `js/core/config.js` is the single definition of a
+course. Three parts of the UI are generated from it:
+
+- the **add form** (`add-form.js`, element ids `add-<key>`)
+- the **edit modal** (`edit-modal.js`, element ids `edit-<key>`)
+- the **table columns** (`course-table.js`, `TABLE_FIELDS`, which excludes `hidden` fields)
+
+Each entry looks like this:
+
+```js
+{ key, label, control: 'text'|'number'|'select', options, numeric, hidden, placeholder, required }
+```
+
+- `numeric`: the value is stored as a number, so the exported JSON stays consistent.
+- `hidden`: the field isn't shown in the tables. It appears in the edit modal and under the form's "Show Hidden Fields" button.
+- Select options: if a course has a value that isn't in the list (for example from an uploaded file), it is **added as an extra option** rather than silently dropped.
+
+**To add or change a field**, edit `COURSE_FIELDS`. The forms and tables
+pick up the change automatically. If the field should also be loaded
+from other spellings, add those to `KEY_ALIASES`.
+
+---
+
+## 5. Data model
+
+### 5.1 Course object
+
+| Key | Type | Values / notes |
+|---|---|---|
+| `course-code` | string | e.g. `EEX3345`; stored in upper case |
+| `name` | string | |
+| `level` | number | 3–6 |
+| `type` | string | One-letter type code (see 5.2) |
+| `category` | string | Full category name (see 5.2) |
+| `credit` | number | 1–6 |
+| `semester` | number | 1–8 |
+| `status` | string | `Ongoing`, `Completed`, `Drop` |
+| `duration` | string | `1 Semester`, `2 Semester` |
+| `grade` | string | `A+ A A- B+ B B- C+ C C- D+ D E` |
+| `year-taken` | number | e.g. 2024 |
+| `is-gpa-included` | string | `Yes`, `No` |
+| `course-type` | string | `Compulsory`, `Elective` |
+| `converted-level` | string | optional (hidden) |
+| `converted-credit` | string | optional (hidden) |
+
+Empty values are stored as `''`. Extra keys in an uploaded file are
+kept and written back on download.
+
+### 5.2 Type codes
+
+| Code | Category |
+|---|---|
+| X | Engineering |
+| Y | Engineering Projects |
+| Z | Mathematics |
+| I | Industrial |
+| M | Management |
+| J | General |
+| W | Industrial Placement |
+| E | English |
+| R | Research |
+
+### 5.3 Course-code rule (`deriveFromCode`)
+
+A code is three letters followed by four digits, e.g. `EEX3345`:
+
+```
+E E X 3 3 4 5
+    │ │ └── index 4 → credit (1–6)
+    │ └──── index 3 → level (3–6) → is-gpa-included = Yes if level ≥ 5
+    └────── index 2 → type code → category
+```
+
+### 5.4 Accepted upload formats (`readCoursesFile`)
+
+- An array of courses: `[ {...}, {...} ]`
+- A single course: `{ ... }`
+- A wrapper object: `{ "courses": [ ... ] }`
+
+Entries that aren't objects are ignored. If nothing usable remains, an
+error toast reports "no course objects found".
+
+### 5.5 Normalisation (`normalizeCourse`)
+
+Every uploaded or predefined course is cleaned up when it's loaded:
+
+| Problem in the file | Becomes |
+|---|---|
+| Keys like `Course Code`, `courseCode`, `code`, `Year Taken`, `is_gpa_included` | Schema keys (`KEY_ALIASES`) |
+| Two keys with different spellings for the same field | The first non-empty value wins |
+| `"3"` for a numeric field | `3` |
+| `completed`, `1 semester` (wrong case) | `Completed`, `1 Semester` |
+| Grades `a`, `A⁺`, `B–`, `B−` (en dash, minus sign) | `A`, `A+`, `B-`, `B-` |
+| Grade `-` | `''` |
+| Unknown grade (e.g. `P`) | kept as written, but shown as excluded from GPA |
+| `is-gpa-included: true/false` | `Yes` / `No` |
+| `type: "Industrial"`, `category: "I"` (swapped) | swapped back |
+| `type: "Industrial"` with no category | `type: "I"`, `category: "Industrial"` |
+| Type code with no category | category filled in from the code |
+| Lower-case course code | upper case |
+
+---
+
+## 6. Features in detail
+
+### 6.1 Upload & Registered tab (`registered-view.js`, `course-table.js`)
+
+- **Upload:** click the zone, press Enter/Space on it, or drag a file onto it. If courses are already loaded, you're asked to confirm before they're replaced. You can upload the same file again.
+- **Table:** every visible field can be edited in place. Changing the type code also updates the category.
+- **Row highlighting:**
+  - orange (`hl-missing`): one of `course-code`, `name`, `level`, `credit` or `status` is empty (`CRITICAL_FIELDS`)
+  - green (`hl-converted`): a converted level or credit is set
+- **Header badges:** course count, number of courses missing critical fields, number converted.
+- **Row actions:** ✏️ opens the edit modal; 🗑 deletes after a confirmation.
+- **Download:** saves `registered-courses-YYYY-MM-DD.json`. It warns you if the queue still has courses that aren't registered yet.
+
+### 6.2 Add Courses tab (`add-form.js`, `autocomplete.js`, `queue-view.js`)
+
+**Form**
+- Suggestions appear when you type in *Course Code* (any substring) or *Course Name* (2+ characters). Use ↑/↓ to move, Enter to pick and Esc to close; clicking also works. Picking a suggestion fills the form from the predefined course.
+- Typing a code that matches the code rule fills in type, category, level, credit and GPA inclusion. A field you have edited yourself is never overwritten; auto-filled fields keep updating while you type.
+- Choosing a type fills in the category.
+- *Show Hidden Fields* reveals converted level and converted credit.
+- **On submit:**
+  1. Course code and name are required.
+  2. A code already in the registered list or the queue is rejected.
+  3. A code that isn't in the predefined list asks for confirmation.
+  4. The course is added to the queue, the form clears and focus returns to the code field.
+
+**Queue**
+- The same editable table as the registered list.
+- **Live stats:** total courses, total credits, compulsory and elective counts, plus breakdowns by category, level and course type.
+- **Register All** moves courses into the registered list. A course whose code is already registered (for example after editing its code, or uploading a new file) is **skipped and stays in the queue**, and a warning lists it.
+- **Clear Queue** empties the queue after a confirmation.
+
+### 6.3 Edit modal (`edit-modal.js`)
+
+Shows every field, including the hidden ones. **Save** applies all changes
+at once. **Cancel**, ✕, Esc or clicking the backdrop closes it without saving.
+
+### 6.4 Statistics tab (`stats-view.js`)
+
+Calculated from the **registered** courses only (the queue is excluded),
+and refreshed whenever they change.
+
+| Section | Contents |
+|---|---|
+| Credit progress | Completed and ongoing credits against a target (default 125; a value ≤ 0 or an empty field falls back to the default) |
+| Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits |
+| GPA | Real GPA, Overall GPA, the formula, and a list of courses excluded from GPA with the reason |
+| Status | Courses and credits per status |
+| Ongoing courses | Details of each ongoing course |
+| By category / level / grade / course type / GPA inclusion | Grouped tables with course codes (hover a code to see the name) |
+| Missing properties | Courses with empty fields among `REPORTED_FIELDS` |
+| By year | Filter by `year-taken` |
+| Property inventory | How many courses use each field, and its distinct values |
+
+---
+
+## 7. GPA rules (`js/core/gpa.js`)
+
+```
+GPA = Σ(GPV × Credit) / Σ(Credit)
+```
+
+| Grade | GPV | Grade | GPV | Grade | GPV |
+|---|---|---|---|---|---|
+| A+ | 4.0 | B+ | 3.3 | C+ | 2.3 |
+| A | 4.0 | B | 3.0 | C | 2.0 |
+| A- | 3.7 | B- | 2.7 | C- | 1.7 |
+| D+ | 1.3 | D | 1.0 | E | 0.0 |
+
+**A course counts (`isGradable`) only if all of these are true:**
+- its status is not `Drop`
+- its grade is one of the grades above
+- its credit is a number greater than 0
+
+Otherwise `gpaExclusionReason` returns `dropped`, `no grade`,
+`unknown grade "X"` or `no credit`, and the reason is shown in the
+"Excluded from GPA" list.
+
+| Value | Courses used |
+|---|---|
+| **Real GPA** | gradable courses where `is-gpa-included === 'Yes'` |
+| **Overall GPA** | all gradable courses |
+
+If no course qualifies, the GPA shows as `–`.
+
+**Where `is-gpa-included` comes from:** the uploaded file; the predefined
+list when you pick a suggestion; the code rule (level ≥ 5) when you type a
+code; or a manual edit. The flag is **not** recalculated when the level
+changes later. `converted-level` and `converted-credit` are not used in the
+GPA calculation.
+
+---
+
+## 8. Security
+
+All values that come from files or user input are passed through
+`escHtml` before they're inserted into HTML: table cells, select options,
+suggestions, statistics and the edit modal title. Toasts use `textContent`.
+The e2e suite includes HTML-injection tests ("untrusted file content")
+that upload malicious course names, codes and keys.
+
+---
+
+## 9. Testing
+
+Tests use Node's built-in test runner (Node 22+). There are no npm dependencies.
+
+```bash
+npm test             # all tests
+npm run test:unit    # logic only (fast)
+npm run test:e2e     # real app in headless Chromium/Chrome
+```
+
+### 9.1 Unit tests (`test/unit/`)
+
+| File | Covers |
+|---|---|
+| `course.test.js` | key aliases, number conversion, option case, grade cleanup, type/category fixes, code rule, validation helpers |
+| `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall |
+| `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
+| `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
+| `utils.test.js` | `groupBy`, `sumCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
+| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code |
+
+The test *"values agree with the course-code rule"* is marked **todo**. It
+lists predefined courses whose credit or GPA flag doesn't match what their
+code implies, for someone to review. It does not fail the run.
+
+### 9.2 Browser tests (`test/e2e/`)
+
+- `harness.js` serves the project over a local `node:http` server, launches headless Chromium, and drives it over the Chrome DevTools Protocol (built-in `WebSocket`). `confirm()` and downloads are stubbed so the tests can control and inspect them.
+- `app.test.js` covers the initial state, uploading, table editing, download, the add form and autocomplete, the queue, the edit modal, statistics and untrusted file content.
+- The browser is found from `CHROME_PATH`, or from `chromium-browser`, `chromium` or `google-chrome` on the PATH. If none is found, the browser tests are **skipped**.
+
+### 9.3 Fixture
+
+`test/fixtures/registered-courses.json` contains 9 courses with
+hand-checked results: 18 completed and 9 ongoing credits, Real GPA
+**3.67**, Overall GPA **3.60**.
+
+---
+
+## 10. Extending the app
+
+| Task | Where |
+|---|---|
+| Add or rename a course field | `COURSE_FIELDS` (+ `KEY_ALIASES`) in `config.js` |
+| Change which fields mark a row as missing | `CRITICAL_FIELDS` |
+| Change the fields in the missing-properties report | `REPORTED_FIELDS` |
+| Add a type code | `TYPE_CODES` |
+| Change grade points | `GRADE_POINTS` (best grade first, since grade tables follow this order) |
+| Change the default credit target | `DEFAULT_TARGET_CREDITS` |
+| Change GPA inclusion rules | `gpa.js` (gradability), `stats-view.js` `renderGPA` (Real GPA filter) |
+| Add a statistics table | Add a `<table id>` in `index.html` and call `renderGroupTable` or `setTable` in `renderStats` |
+| Update the predefined course list | `data/courses-db.json` (then run `npm run test:unit`) |
+
+---
+
+## 11. Known limitations and open questions
+
+- **No persistence:** data is lost on reload unless you download it.
+- **GPA flag vs. level rule:** 15 level-4 courses in `courses-db.json` are marked `is-gpa-included: Yes`, and `EEW5611` (level 5) is marked `No`. That contradicts the "levels 5–6 count" rule used for typed codes. Which one is correct still needs to be decided.
+- **The GPA flag doesn't follow the level:** editing a course's level doesn't update `is-gpa-included`.
+- **Converted level and credit** are stored and highlighted but not used in statistics or GPA.
+- Only the `Drop` status is excluded from GPA. An `Ongoing` course that has a grade would count.

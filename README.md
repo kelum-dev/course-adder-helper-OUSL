@@ -5,6 +5,9 @@ JSON file of registered courses, edit them, add new courses (with suggestions
 from a predefined course list), view statistics and GPA, and download the
 updated JSON.
 
+Full developer documentation (architecture, data model, GPA rules, testing,
+how to extend): [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
+
 ## Running
 
 The app uses ES modules and loads `data/courses-db.json` with `fetch`, so it
