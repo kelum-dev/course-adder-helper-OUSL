@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+Course Adder Helper: a backend-free OUSL course registration helper. Plain
+HTML/CSS/ES modules, no framework, no build step, no npm dependencies. Full
+docs are in `docs/DOCUMENTATION.md`; requirements are in `Instructions.md`
+(local only).
+
+## Commands
+
+```bash
+npm start            # python3 -m http.server 8000 (must be served over HTTP, not file://)
+npm test             # all tests (Node 22+ built-in runner)
+npm run test:unit    # core logic only, fast
+npm run test:e2e     # headless Chromium over CDP; skipped if no browser (CHROME_PATH to override)
+```
+
+Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, see Open questions).
+
+## Architecture rules
+
+- `js/core/` is pure logic and must never touch the DOM (unit tests import it directly in Node).
+- All state changes go through `js/core/store.js`, which emits `(source, reason)`. `reason === 'field'`
+  means an inline cell edit; tables must **not** re-render on it, or they lose input focus.
+- The UI is generated from `COURSE_FIELDS` in `js/core/config.js`. To add a field, edit the schema
+  (and `KEY_ALIASES` for other spellings), not the HTML.
+- Every value from a file or from user input must go through `escHtml` before it is inserted
+  into HTML. Toasts use `textContent`.
+- `type` is the one-letter code (X, I, M…) and `category` is the full name; `normalizeCourse` fixes swapped values.
+- Course code `EEX3345`: index 2 = type, 3 = level, 4 = credit; levels 5–6 are GPA-included.
+- Real GPA = gradable courses with `is-gpa-included === 'Yes'`; Overall GPA = all gradable courses.
+
+## Testing conventions
+
+- Unit tests are in `test/unit/*.test.js`; browser tests in `test/e2e/app.test.js` use `harness.js` (`page.run(fn, ...args)`).
+- E2E suites for the Add tab must switch to that tab first; hidden panels can't receive focus.
+- `test/fixtures/registered-courses.json` has hand-checked results: 18 completed + 9 ongoing credits, Real GPA 3.67, Overall GPA 3.60.
+- When fixing a bug, add a test that fails without the fix.
+
+## Git
+
+- Never commit `Instructions.md` (it's listed in `.git/info/exclude`).
+- Commit with the locally configured git identity; don't override the author.
+- Commit only when asked. Write descriptive messages that cover what changed, what's new and the test results.
+- The default branch is `main`, tracking `origin/main` (https://github.com/kelum-dev/course-adder-helper-OUSL).
+  Do feature work on a branch and merge with `--no-ff`.
+- `gh` isn't installed: push a branch and open PRs on the GitHub website. Push only when asked.
+
+## Open questions (awaiting a decision from the user)
+
+- 15 level-4 courses in `data/courses-db.json` are marked `is-gpa-included: Yes`, and EEW5611 (level 5)
+  is marked `No`, which contradicts the levels 5–6 rule. Don't "fix" the data or the rule without asking.
+- Real GPA ignores `converted-level` and `converted-credit`, and the GPA flag doesn't follow level edits.
+  Any change here needs the user's decision.
