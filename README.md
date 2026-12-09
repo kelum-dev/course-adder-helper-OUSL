@@ -20,6 +20,10 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
+No file of your own? Click **🎲 Load Demo Data** on the first tab to load
+`data/demo-courses.json`, a sample record of 27 courses (completed, ongoing,
+dropped, converted, and one row with a missing value), to try every feature.
+
 ## Testing
 
 Tests use Node's built-in test runner (Node 22+); there are no npm
@@ -36,20 +40,19 @@ on your PATH (or set `CHROME_PATH`) and are skipped if none is found.
 
 ```
 test/
-  unit/         course rules, GPA, store, file reading, helpers, courses-db.json integrity
+  unit/         course rules, GPA, store, file reading, helpers, search/filter/sort,
+                courses-db.json integrity, demo dataset
   e2e/
     harness.js  serves the app, launches the browser, drives it over DevTools
-    app.test.js upload, editing, search/filter/sort, GPA Included rules, add form,
-                autocomplete, queue, edit modal, statistics, download,
+    app.test.js upload, demo dataset, editing, search/filter/sort, GPA Included rules,
+                add form, autocomplete, queue, edit modal, statistics, download,
                 HTML-injection scenarios
   fixtures/     sample registered-courses file with hand-checked statistics
 ```
 
-Two tests are marked *todo*, for review rather than failing the run:
-"values agree with the course-code rule" lists entries in
-`data/courses-db.json` whose type, level or credit differs from what the
-course code implies, and "no level-3 course is marked GPA Included" reports
-LLJ3265 (level 3 courses never count in the Real GPA).
+The test "values agree with the course-code rule" is marked *todo*: it lists
+entries in `data/courses-db.json` whose type, level or credit differs from
+what the course code implies, for review rather than failing the run.
 
 ## Project structure
 
@@ -61,6 +64,7 @@ css/
   stats.css                Statistics tab and live queue statistics
 data/
   courses-db.json          Predefined course list used for suggestions
+  demo-courses.json        Sample registered courses for the "Load Demo Data" button
 js/
   main.js                  Entry point – wires everything together
   core/                    Pure logic, no DOM access
@@ -75,7 +79,7 @@ js/
   ui/                      One module per part of the page
     field-controls.js      Builds inputs/selects from the schema
     course-table.js        Inline-editable table (registered + queue)
-    registered-view.js     Upload zone, registered table, download
+    registered-view.js     Upload zone, demo data, registered table, download
     table-toolbar.js       Search box, filters, "Problems only" above the registered table
     add-form.js            Add-course form, auto-fill from code
     autocomplete.js        Suggestion dropdown with keyboard support

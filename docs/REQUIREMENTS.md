@@ -669,13 +669,13 @@ the browser test group "GPA Included rules (level 3 never in the Real GPA)".
 **Decision (2026-12-09):** converted type, level and credit replace the originals in every calculation
 (BR-11); a lower converted credit leaves virtual credits (BR-12).
 
-### OQ-02 Course-list GPA flags
+### OQ-02 Course-list GPA flags (resolved)
 **Decision (2026-12-09):** BR-01 is only the add-form default (levels 5–6, and compulsory level 4); levels 4–6
 may be exceptions and level 3 never counts (BR-02). Under this rule the known exceptions are EEX4373
 (level 4 elective, Yes) and EEW5611 (level 5, No); a unit test checks there are no others.
 
-**Still open:** LLJ3265 is level 3 and flagged Yes in the course list. It has no effect on the Real GPA and
-picking it warns (BR-13); a `todo` test reports it until the data is reviewed.
+**Closed:** LLJ3265 (level 3) was flagged Yes in the course list; it was corrected to No. A unit test
+now checks that no level-3 course in the list is flagged Yes.
 
 ---
 

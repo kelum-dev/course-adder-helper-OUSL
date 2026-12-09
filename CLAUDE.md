@@ -54,5 +54,5 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
 - `gh` isn't installed: push a branch and open PRs on the GitHub website. Push only when asked.
 
 ## Open questions (awaiting a decision from the user)
-  level-3 rule. Don't "fix" the data or the rule without asking.
+
 - The GPA flag doesn't follow level edits or a converted level. Any change here needs the user's decision.
