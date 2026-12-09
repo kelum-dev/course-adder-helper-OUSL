@@ -49,7 +49,7 @@ reloading the page clears all data.
 - **Queue:** new courses added through the form that are not registered yet.
 - **Predefined course list:** `data/courses-db.json`, a read-only catalogue used for suggestions and auto-fill.
 - **Gradable course:** a course that can count towards GPA (see BR-06).
-- **Real GPA:** GPA over gradable courses with `is-gpa-included = Yes`.
+- **Real GPA:** GPA over gradable courses with `is-gpa-included = Yes`, except level-3 courses (BR-02).
 - **Overall GPA:** GPA over all gradable courses.
 - **Converted course:** a course mapped to a new course after a syllabus change; any converted field (code, name, type, level, credit) is set.
 - **Effective values:** a course's type, level and credit after conversion: the converted value when set, otherwise the original.
@@ -217,20 +217,44 @@ Grades are entered directly; the marks are for reference only.
 - character 4 (index 3) is the **level** (3)
 - character 5 (index 4) is the **credit** (3)
 
-Level 5 or 6 gives a default of GPA Included = Yes; level 3 or 4 gives No.
+The GPA Included default comes from the level and the course type:
+
+| Level | Course type        | GPA Included default |
+| ----- | ------------------ | -------------------- |
+| 5, 6  | any                | Yes                  |
+| 4     | Compulsory         | Yes                  |
+| 4     | Elective, or blank | No                   |
+| 3     | any                | No                   |
+
+This rule only sets a default in the add form; levels 4–6 may have exceptions (BR-02).
 
 **Acceptance criteria:**
 - Typing `EEX5362` fills type X, category Engineering, level 5, credit 3, GPA Included Yes.
+- Typing `EEX4399` gives No; choosing course type Compulsory changes it to Yes, Elective back to No.
 - Codes that are not 3 letters followed by 4 digits fill nothing.
 - Digits outside the allowed ranges are not filled.
 
-### BR-02 The stored GPA flag decides
-**Statement:** The stored `is-gpa-included` value is what Real GPA uses, whether it came from the upload,
-the predefined list or a manual edit. BR-01 only suggests a default when a code is typed.
+### BR-02 The stored GPA flag decides; level 3 never counts
+**Statement:** For levels 4–6, the stored `is-gpa-included` value is what Real GPA uses, whether it came
+from the upload, the predefined list or a manual edit, so exceptions to BR-01 are allowed. Level-3 courses
+are never included in the Real GPA, even when flagged Yes. The level used is the effective level (BR-11).
 
 **Acceptance criteria:**
-- A level-4 course with flag Yes counts towards Real GPA.
+- A level-4 elective with flag Yes, and a level-5 course with flag No, are kept as stored (exceptions).
+- A level-3 course with flag Yes is left out of the Real GPA and of the GPA-included credits.
+- A level-3 course converted to level 4 with flag Yes counts; a level-4 course converted to level 3 does not.
 - Changing a course's level does not change its flag.
+
+### BR-13 Warn about level-3 courses marked GPA Included
+**Statement:** When the user tries to include a level-3 course in the Real GPA, a warning toast says that
+level 3 courses are never included in the Real GPA. The value is kept; it has no effect (BR-02).
+
+**Acceptance criteria:**
+- Add form: choosing Yes for a level-3 course, or picking a predefined level-3 course flagged Yes, warns
+  once; the course can still be added.
+- Tables: changing GPA Included or Level so a level-3 course is flagged Yes warns, naming the course.
+- Edit modal: saving a level-3 course flagged Yes warns, as well as "Changes saved".
+- Upload: if any loaded course is level 3 and flagged Yes, one warning gives their number.
 
 ### BR-03 Normalisation on load
 **Statement:** Uploads and the predefined list are cleaned up when loaded.
@@ -279,7 +303,7 @@ the predefined list or a manual edit. BR-01 only suggests a default when a code 
 
 ### BR-07 GPA formula
 **Statement:** GPA = Σ(GPVᵢ × CRᵢ) / Σ(CRᵢ), over gradable courses, where CRᵢ is the effective credit (BR-11).
-- **Real GPA:** gradable courses with flag Yes.
+- **Real GPA:** gradable courses with flag Yes, except level 3 (BR-02).
 - **Overall GPA:** all gradable courses.
 
 **Acceptance criteria:**
@@ -375,6 +399,32 @@ level and credit replace the originals when set. The stored course keeps its ori
 - **Edit** opens the edit modal (FR-MOD-01).
 - **Delete** asks for confirmation, removes the course and shows a toast.
 
+#### FR-REG-05 Search and filter
+**Statement:** A toolbar above the registered table narrows the rows shown, without changing the data.
+
+**Acceptance criteria:**
+- A search box matches course code, name, converted code and converted name (case-insensitive, substring).
+- Filter dropdowns for Level, Type, Category, Credit, Semester, Status, Year Taken, Duration, Grade,
+  GPA Included and Course Type list the values present in the data (grades best first), plus
+  "(empty)" when some courses leave the field blank. A chosen value stays listed even if no course has it.
+- "Problems only" shows the rows missing a critical field (the highlighted rows, BR-10).
+- Search, filters and "Problems only" combine (AND). Active dropdowns are highlighted.
+- "Clear filters" resets search, filters and "Problems only" (not the sort); it is disabled when none is active.
+- "Showing N of M" gives the count; with no match, the table says so.
+- The toolbar is hidden when the list is empty; loading a new file clears search, filters and sort.
+- Values that come from the file are escaped (NFR).
+
+#### FR-REG-06 Sort
+**Statement:** Clicking a column header sorts the registered table by that column.
+
+**Acceptance criteria:**
+- Clicks cycle ascending → descending → stored order; the header shows ▲/▼ and `aria-sort`.
+- Numbers sort numerically, grades best first (A+ to E), text ignoring case.
+- Empty values are last in both directions; equal values keep the stored order.
+- Edit, Delete and inline edits in a sorted or filtered view act on the right course; the stored order and
+  the downloaded file are unchanged.
+- The queue table has no toolbar and no sorting.
+
 #### FR-REG-04 Download
 **Statement:** Download the registered list as `registered-courses-YYYY-MM-DD.json` (pretty-printed).
 
@@ -400,6 +450,8 @@ level and credit replace the originals when set. The stored course keeps its ori
 
 **Acceptance criteria:**
 - A field the user has edited is never overwritten.
+- GPA Included follows BR-01 whenever the code, level or course type changes, until the user picks it.
+- A course chosen from the predefined list keeps its stored GPA flag (BR-02).
 - Auto-filled fields keep updating as the code changes.
 - Typing a converted course code fills the converted name, type, level and credit from the predefined
   list, or from the code (BR-01) when the course isn't in the list. Original fields are not touched.
@@ -486,6 +538,7 @@ level and credit replace the originals when set. The stored course keeps its ori
 **Acceptance criteria:**
 - Cards: total courses, completed, ongoing, dropped, completed credits, ongoing credits, GPA-included credits,
   virtual credits.
+- GPA-included credits are the credits of courses counted in the Real GPA (flag Yes, not level 3).
 - The virtual credits card shows the virtual credits of completed and ongoing courses, also when 0,
   and explains them on hover.
 
@@ -494,6 +547,7 @@ level and credit replace the originals when set. The stored course keeps its ori
 - Real and Overall GPA follow BR-07.
 - The formula and the GPV list are shown.
 - "Excluded from GPA (n)" lists each excluded course with its reason (BR-06).
+- "Not counted in the Real GPA (n)" lists level-3 courses flagged Yes (BR-02), shown only when there are any.
 
 #### FR-STAT-05 to FR-STAT-14 Statistics tables
 
@@ -591,6 +645,15 @@ the browser test group "converted courses (BR-11, BR-12)" in `test/e2e/app.test.
 - Unit tests cover a lower, equal, higher, 0, blank and non-numeric converted credit.
 - Browser tests cover the statistics tab, the queue statistics, row highlighting, labels, uploads and downloads.
 
+### TST-05 Search, filter and sort
+**Statement:** FR-REG-05 and FR-REG-06 MUST be covered by unit tests (`test/unit/table-view.test.js`) and by
+the browser test group "registered table search, filter and sort".
+
+### TST-06 GPA Included rules
+**Statement:** BR-01, BR-02 and BR-13 MUST be covered by unit tests (`suggestGpaIncluded` in
+`test/unit/course.test.js`, `countsForRealGpa` and `isLevel3MarkedForGpa` in `test/unit/gpa.test.js`) and by
+the browser test group "GPA Included rules (level 3 never in the Real GPA)".
+
 ---
 
 ## 8. Out of scope
@@ -607,10 +670,12 @@ the browser test group "converted courses (BR-11, BR-12)" in `test/e2e/app.test.
 (BR-11); a lower converted credit leaves virtual credits (BR-12).
 
 ### OQ-02 Course-list GPA flags
-**Question:** Some predefined courses' GPA flags differ from BR-01 (e.g. level-4 courses marked Yes,
-EEW5611 at level 5 marked No).
+**Decision (2026-12-09):** BR-01 is only the add-form default (levels 5–6, and compulsory level 4); levels 4–6
+may be exceptions and level 3 never counts (BR-02). Under this rule the known exceptions are EEX4373
+(level 4 elective, Yes) and EEW5611 (level 5, No); a unit test checks there are no others.
 
-**Current behaviour:** BR-02 (the stored flag wins); a `todo` test reports them for review.
+**Still open:** LLJ3265 is level 3 and flagged Yes in the course list. It has no effect on the Real GPA and
+picking it warns (BR-13); a `todo` test reports it until the data is reviewed.
 
 ---
 
@@ -637,6 +702,8 @@ EEW5611 at level 5 marked No).
 | Converted courses table                    | FR-STAT-17                   |
 | All attributes in add form                 | FR-ADD-01                    |
 | Auto-extract from code; level 5–6 in GPA   | BR-01, BR-02, FR-ADD-03      |
+| GPA default by level/course type; level 3  | BR-01, BR-02, BR-13          |
+| Search, filter and sort registered table   | FR-REG-05, FR-REG-06         |
 | Delete course from both tables             | FR-REG-03, FR-QUE-01         |
 | Separate button to edit all values         | FR-MOD-01                    |
 | Property inventory                         | FR-STAT-14                   |

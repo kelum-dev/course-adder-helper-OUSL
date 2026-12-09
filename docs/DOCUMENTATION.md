@@ -64,6 +64,7 @@ Course Adder Helper/
 │   │   ├── course.js          Normalisation, code parsing, validation helpers
 │   │   ├── gpa.js             GPA calculation and exclusion rules
 │   │   ├── conversion.js      Converted courses: effective values, virtual credits
+│   │   ├── table-view.js      Search, filter and sort of the registered table (returns row indices)
 │   │   └── store.js           Application state + change notifications
 │   ├── services/
 │   │   └── file-io.js         Reading uploads, fetching JSON, downloading files
@@ -73,6 +74,7 @@ Course Adder Helper/
 │   │   ├── field-controls.js  Builds inputs/selects from the schema
 │   │   ├── course-table.js    Inline-editable table (registered list and queue)
 │   │   ├── registered-view.js Upload zone, registered table, download
+│   │   ├── table-toolbar.js   Search box, filter dropdowns, "Problems only" above the registered table
 │   │   ├── add-form.js        Add-course form, auto-fill, validation
 │   │   ├── autocomplete.js    Suggestion dropdown with keyboard support
 │   │   ├── queue-view.js      Queue table, live queue stats, Register/Clear
@@ -238,9 +240,14 @@ A code is three letters followed by four digits, e.g. `EEX3345`:
 ```
 E E X 3 3 4 5
     │ │ └── index 4 → credit (1–6)
-    │ └──── index 3 → level (3–6) → is-gpa-included = Yes if level ≥ 5
+    │ └──── index 3 → level (3–6)
     └────── index 2 → type code → category
 ```
+
+**GPA Included default (`suggestGpaIncluded(level, courseType)`):** used by the
+add form only. Levels 5–6 → `Yes`; level 4 → `Yes` if the course type is
+`Compulsory`, otherwise `No`; level 3 → `No`; unknown level → no suggestion.
+The code alone can't decide level 4, so `deriveFromCode` doesn't set the flag.
 
 ### 5.4 Accepted upload formats (`readCoursesFile`)
 
@@ -283,6 +290,9 @@ Every uploaded or predefined course is cleaned up when it's loaded:
   - orange (`hl-missing`): one of `course-code`, `name`, `level`, `credit` or `status` is empty (`CRITICAL_FIELDS`)
   - green (`hl-converted`): any converted field is set
 - **Header badges:** course count, number of courses missing critical fields, number converted.
+- **Search and filters** (`table-toolbar.js`, `table-view.js`): a search box (code, name, converted code and name), dropdowns for Level, Type, Category, Credit, Semester, Status, Year Taken, Duration, Grade, GPA Included and Course Type (values present in the data, plus "(empty)"), a *Problems only* switch (orange rows) and *Clear filters*. "Showing N of M" gives the count. The toolbar is hidden when the list is empty, and a new upload clears it.
+- **Sorting:** click a header to sort ascending, again for descending, a third time for the stored order. Numbers sort numerically, grades best first, empty values last.
+- Filtering and sorting only change the display: `viewIndices` returns store indices, so each row keeps its `data-index` and edits, Edit and Delete act on the right course. A row edited so it no longer matches stays until the next re-render (the table doesn't re-render on `'field'`).
 - **Row actions:** ✏️ opens the edit modal; 🗑 deletes after a confirmation.
 - **Download:** saves `registered-courses-YYYY-MM-DD.json`. It warns you if the queue still has courses that aren't registered yet.
 
@@ -290,7 +300,9 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 
 **Form**
 - Suggestions appear when you type in *Course Code* (any substring) or *Course Name* (2+ characters). Use ↑/↓ to move, Enter to pick and Esc to close; clicking also works. Picking a suggestion fills the form from the predefined course.
-- Typing a code that matches the code rule fills in type, category, level, credit and GPA inclusion. A field you have edited yourself is never overwritten; auto-filled fields keep updating while you type.
+- Typing a code that matches the code rule fills in type, category, level and credit. A field you have edited yourself is never overwritten; auto-filled fields keep updating while you type.
+- *GPA Included* is suggested from the level and course type (`suggestGpaIncluded`) whenever the code, level or course type changes, until you pick it yourself. A course picked from the suggestions keeps its stored flag.
+- Choosing *Yes* for a level-3 course (or picking a level-3 course flagged Yes) shows one warning; the course can still be added.
 - Choosing a type fills in the category.
 - *Show Hidden Fields* reveals the converted fields. Typing a *Converted Course Code* fills the converted name, type, level and credit from the predefined list, or from the code rule when the course isn't in the list. The original fields are not touched, and values you chose yourself are kept.
 - **On submit:**
@@ -356,15 +368,24 @@ Otherwise `gpaExclusionReason` returns `dropped`, `no grade`,
 
 | Value | Courses used |
 |---|---|
-| **Real GPA** | gradable courses where `is-gpa-included === 'Yes'` |
+| **Real GPA** | gradable courses where `is-gpa-included === 'Yes'` and the level isn't 3 (`countsForRealGpa`) |
 | **Overall GPA** | all gradable courses |
 
 If no course qualifies, the GPA shows as `–`.
 
 **Where `is-gpa-included` comes from:** the uploaded file; the predefined
-list when you pick a suggestion; the code rule (level ≥ 5) when you type a
-code; or a manual edit. The flag is **not** recalculated when the level
-changes later, and a converted level doesn't change it either.
+list when you pick a suggestion; `suggestGpaIncluded` (levels 5–6, and
+compulsory level 4) in the add form; or a manual edit. Levels 4–6 may be
+exceptions to the rule: the stored flag wins. The flag is **not**
+recalculated when the level changes later, and a converted level doesn't
+change it either.
+
+**Level 3 never counts in the Real GPA**, even when flagged `Yes`. The
+effective (converted) level is used. Such courses are left out of the Real
+GPA and the *GPA-Included Credits* card, listed under "Not counted in the
+Real GPA", and `isLevel3MarkedForGpa` triggers a warning toast when the user
+sets one: in the add form, an inline table edit (GPA Included or Level), the
+edit modal, or an upload (with a count).
 
 ### 7.1 Converted courses (`js/core/conversion.js`)
 
@@ -414,22 +435,25 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 
 | File | Covers |
 |---|---|
-| `course.test.js` | key aliases, number conversion, option case, grade cleanup, type/category fixes, code rule, validation helpers |
-| `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall |
+| `course.test.js` | key aliases, number conversion, option case, grade cleanup, type/category fixes, code rule, GPA Included suggestion, validation helpers |
+| `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall, level 3 never in the Real GPA, the level-3 warning check |
+| `table-view.test.js` | search, filters, "(empty)", problems only, sort order (numbers, grades, text, empty last, stable) |
 | `conversion.test.js` | effective values, virtual credits (lower, equal, higher, 0, blank or non-numeric converted credit), GPA flag unchanged by a converted level, totals and GPA weighting |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
-| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code |
+| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code, GPA flags follow the rule apart from the known exceptions (EEX4373, EEW5611) |
 
-The test *"values agree with the course-code rule"* is marked **todo**. It
-lists predefined courses whose credit or GPA flag doesn't match what their
-code implies, for someone to review. It does not fail the run.
+Two tests are marked **todo**; they report data for someone to review and
+don't fail the run:
+- *"values agree with the course-code rule"* lists predefined courses whose
+  type, level or credit doesn't match their code.
+- *"no level-3 course is marked GPA Included"* reports LLJ3265.
 
 ### 9.2 Browser tests (`test/e2e/`)
 
 - `harness.js` serves the project over a local `node:http` server, launches headless Chromium, and drives it over the Chrome DevTools Protocol (built-in `WebSocket`). `confirm()` and downloads are stubbed so the tests can control and inspect them.
-- `app.test.js` covers the initial state, uploading, table editing, download, the add form and autocomplete, the queue, the edit modal, statistics, converted courses and virtual credits, and untrusted file content.
+- `app.test.js` covers the initial state, uploading, table editing, search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue, the edit modal, statistics, converted courses and virtual credits, and untrusted file content.
 - The browser is found from `CHROME_PATH`, or from `chromium-browser`, `chromium` or `google-chrome` on the PATH. If none is found, the browser tests are **skipped**.
 
 ### 9.3 Fixture
@@ -450,7 +474,8 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 | Add a type code | `TYPE_CODES` |
 | Change grade points | `GRADE_POINTS` (best grade first, since grade tables follow this order) |
 | Change the default credit target | `DEFAULT_TARGET_CREDITS` |
-| Change GPA inclusion rules | `gpa.js` (gradability), `stats-view.js` `renderGPA` (Real GPA filter) |
+| Change GPA inclusion rules | `gpa.js` (gradability, `countsForRealGpa`, `isLevel3MarkedForGpa`); the add-form default: `suggestGpaIncluded` in `course.js` |
+| Add a filter to the registered table | `FILTER_KEYS` (and `SEARCH_KEYS`) in `table-view.js` |
 | Change how converted values or virtual credits are applied | `conversion.js` (`effectiveCourse`, `virtualCredit`); which totals include virtual credits: `sumTotalCredits` vs `sumCredits` in `stats-view.js` and `queue-view.js` |
 | Add a statistics table | Add a `<table id>` in `index.html` and call `renderGroupTable` or `setTable` in `renderStats` |
 | Update the predefined course list | `data/courses-db.json` (then run `npm run test:unit`) |
@@ -460,7 +485,7 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 ## 11. Known limitations and open questions
 
 - **No persistence:** data is lost on reload unless you download it.
-- **GPA flag vs. level rule:** 15 level-4 courses in `courses-db.json` are marked `is-gpa-included: Yes`, and `EEW5611` (level 5) is marked `No`. That contradicts the "levels 5–6 count" rule used for typed codes. Which one is correct still needs to be decided.
+- **Course-list GPA flags:** with the rule decided (levels 5–6 and compulsory level 4 by default, exceptions allowed, level 3 never), the only differences are the exceptions EEX4373 and EEW5611, and `LLJ3265`, a level-3 course flagged `Yes`. LLJ3265 has no effect on the Real GPA but still needs a data review.
 - **The GPA flag doesn't follow the level:** editing a course's level doesn't update `is-gpa-included`.
 - **Converted courses don't affect duplicate checks:** adding a course whose code is another course's converted code isn't rejected.
 - Only the `Drop` status is excluded from GPA. An `Ongoing` course that has a grade would count.
