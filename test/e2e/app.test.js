@@ -616,14 +616,46 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.equal(s, 'No');
     });
 
-    test('a course from the course list keeps its own flag (exceptions)', async () => {
+    test('picking a suggestion selects GPA Included by the rule (code or name search)', async () => {
       const s = await page.run(t => {
         t.tab('add');
-        t.type('add-course-code', 'EEX4373'); // level 4 elective, marked Yes in the course list
-        t.$('dropCode').children[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-        return [t.$('add-course-type').value, t.$('add-is-gpa-included').value];
+        const pick = (input, text) => {
+          t.$('addCourseForm').reset();
+          t.type(input, text);
+          t.$(input === 'add-name' ? 'dropName' : 'dropCode').children[0]
+            .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+          return [t.$('add-level').value, t.$('add-course-type').value, t.$('add-is-gpa-included').value];
+        };
+        return {
+          eei4346: pick('add-course-code', 'EEI4346'),          // level 4 compulsory
+          eei4346ByName: pick('add-name', 'Web Technology'),
+          eex4373: pick('add-course-code', 'EEX4373'),          // level 4 elective
+          eex4373ByName: pick('add-name', 'Data Science'),
+          eew5611ByName: pick('add-name', 'Industrial Training'), // level 5
+          eei6366: pick('add-course-code', 'EEI6366'),          // level 6 elective
+          agm3263ByName: pick('add-name', 'Communication Skills'), // level 3
+        };
       });
-      assert.deepEqual(s, ['Elective', 'Yes']);
+      assert.deepEqual(s, {
+        eei4346: ['4', 'Compulsory', 'Yes'],
+        eei4346ByName: ['4', 'Compulsory', 'Yes'],
+        eex4373: ['4', 'Elective', 'No'],
+        eex4373ByName: ['4', 'Elective', 'No'],
+        eew5611ByName: ['5', 'Compulsory', 'Yes'],
+        eei6366: ['6', 'Elective', 'Yes'],
+        agm3263ByName: ['3', 'Compulsory', 'No'],
+      });
+    });
+
+    test("a GPA Included value chosen before picking a suggestion is kept (the user's exception)", async () => {
+      const s = await page.run(t => {
+        t.tab('add');
+        t.select('add-is-gpa-included', 'Yes');
+        t.type('add-name', 'Data Science');
+        t.$('dropName').children[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        return t.$('add-is-gpa-included').value;
+      });
+      assert.equal(s, 'Yes');
     });
 
     test('choosing Yes for a level-3 course in the add form warns once, and the course can still be added', async () => {

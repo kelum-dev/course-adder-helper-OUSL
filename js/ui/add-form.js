@@ -110,9 +110,15 @@ function submit() {
   showToast(`"${course.name}" added to queue`, 'success');
 }
 
-/** A predefined course keeps its own GPA flag (it may be an exception to the rule). */
+/**
+ * Fill the form from a picked suggestion. When the course list leaves
+ * "GPA Included" blank, it is selected by the rule from the course's level
+ * and course type (a value the user already chose is kept). A flag set in
+ * the course list is copied as an exception.
+ */
 function selectPredefined(course) {
   fillFromPredefined(course);
+  if (isBlank(course['is-gpa-included'])) suggestGpaFlag();
   checkLevel3Gpa();
 }
 
