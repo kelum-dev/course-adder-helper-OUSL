@@ -27,14 +27,21 @@ describe('courses-db.json', () => {
     assert.deepEqual(codes.filter((c, i) => codes.indexOf(c) !== i), []);
   });
 
-  test('every value is one the form can show', () => {
+  // A blank GPA flag is allowed: the add form then selects it by the rule (suggestGpaIncluded).
+  test('every value is one the form can show (GPA Included may be blank)', () => {
     const problems = [];
     for (const c of courses) {
       for (const key of ['level', 'type', 'category', 'credit', 'semester', 'duration', 'is-gpa-included', 'course-type']) {
+        if (key === 'is-gpa-included' && c[key] === '') continue;
         if (c[key] !== undefined && !allowed(key).includes(c[key])) problems.push(`${c['course-code']} ${key}=${c[key]}`);
       }
     }
     assert.deepEqual(problems, []);
+  });
+
+  test('GPA Included is blank (left to the rule) or "Yes"; no course is set to "No"', () => {
+    const values = [...new Set(courses.map(c => c['is-gpa-included']))].sort();
+    assert.deepEqual(values, ['', 'Yes']);
   });
 
   test('category matches the type code', () => {
@@ -43,11 +50,12 @@ describe('courses-db.json', () => {
 
   // GPA flag: levels 5–6 and compulsory level-4 courses are included by default.
   // Levels 4–6 may be exceptions; level 3 never counts towards the Real GPA.
-  test('GPA flags follow the rule, apart from the known level 4–6 exceptions', () => {
+  // A blank flag is not an exception: the rule decides it.
+  test('set GPA flags follow the rule, apart from the known level 4–6 exception', () => {
     const exceptions = courses
-      .filter(c => c['is-gpa-included'] !== suggestGpaIncluded(c.level, c['course-type']) && Number(c.level) !== 3)
+      .filter(c => c['is-gpa-included'] !== '' && c['is-gpa-included'] !== suggestGpaIncluded(c.level, c['course-type']))
       .map(c => `${c['course-code']}=${c['is-gpa-included']}`);
-    assert.deepEqual(exceptions, ['EEX4373=Yes', 'EEW5611=No']);
+    assert.deepEqual(exceptions, ['EEX4373=Yes']);
   });
 
   test('no level-3 course is marked GPA Included', () => {
