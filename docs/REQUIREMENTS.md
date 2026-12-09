@@ -195,6 +195,8 @@ Grades are entered directly; the marks are for reference only.
 **Acceptance criteria:**
 - Course codes are unique.
 - Each `category` matches its `type` code.
+- `is-gpa-included` is left blank, so the add form selects it by BR-01. A flag set here is copied as an
+  exception (none at present).
 
 ### DM-05 Upload file formats
 **Statement:** An upload can be:
@@ -236,11 +238,12 @@ This rule only sets a default in the add form; levels 4–6 may have exceptions 
 
 ### BR-02 The stored GPA flag decides; level 3 never counts
 **Statement:** For levels 4–6, the stored `is-gpa-included` value is what Real GPA uses, whether it came
-from the upload, the predefined list or a manual edit, so exceptions to BR-01 are allowed. Level-3 courses
+from the upload, the add form or a manual edit, so exceptions to BR-01 are allowed. Level-3 courses
 are never included in the Real GPA, even when flagged Yes. The level used is the effective level (BR-11).
 
 **Acceptance criteria:**
-- A level-4 elective with flag Yes, and a level-5 course with flag No, are kept as stored (exceptions).
+- A level-4 elective with flag Yes, and a level-5 course with flag No, are kept as stored (exceptions set by
+  the user or in the uploaded file).
 - A level-3 course with flag Yes is left out of the Real GPA and of the GPA-included credits.
 - A level-3 course converted to level 4 with flag Yes counts; a level-4 course converted to level 3 does not.
 - Changing a course's level does not change its flag.
@@ -250,8 +253,7 @@ are never included in the Real GPA, even when flagged Yes. The level used is the
 level 3 courses are never included in the Real GPA. The value is kept; it has no effect (BR-02).
 
 **Acceptance criteria:**
-- Add form: choosing Yes for a level-3 course, or picking a predefined level-3 course flagged Yes, warns
-  once; the course can still be added.
+- Add form: choosing Yes for a level-3 course warns once; the course can still be added.
 - Tables: changing GPA Included or Level so a level-3 course is flagged Yes warns, naming the course.
 - Edit modal: saving a level-3 course flagged Yes warns, as well as "Changes saved".
 - Upload: if any loaded course is level 3 and flagged Yes, one warning gives their number.
@@ -463,7 +465,9 @@ testers can try the app without a file of their own.
 **Acceptance criteria:**
 - A field the user has edited is never overwritten.
 - GPA Included follows BR-01 whenever the code, level or course type changes, until the user picks it.
-- A course chosen from the predefined list keeps its stored GPA flag (BR-02).
+- A course chosen from the predefined list (by code or by name) gets GPA Included from BR-01, using its level
+  and course type; e.g. EEI4346 (level 4, Compulsory) gives Yes and EEX4373 (level 4, Elective) gives No.
+  A value the user chose before picking is kept. Only a flag set in the course list (DM-04) is copied.
 - Auto-filled fields keep updating as the code changes.
 - Typing a converted course code fills the converted name, type, level and credit from the predefined
   list, or from the code (BR-01) when the course isn't in the list. Original fields are not touched.
@@ -708,8 +712,11 @@ course list, GPA rules, expected statistics) and by the browser test group "demo
 
 ### OQ-02 Course-list GPA flags (resolved)
 **Decision (2026-12-09):** BR-01 is only the add-form default (levels 5–6, and compulsory level 4); levels 4–6
-may be exceptions and level 3 never counts (BR-02). Under this rule the known exceptions are EEX4373
-(level 4 elective, Yes) and EEW5611 (level 5, No); a unit test checks there are no others.
+may be exceptions and level 3 never counts (BR-02).
+
+**Update (2026-12-10):** the course list no longer stores GPA flags (all `is-gpa-included` values are blank),
+so the add form selects every course's flag by BR-01, including picked suggestions. EEX4373 and EEW5611 are
+no longer exceptions; a unit test checks the flags stay blank.
 
 **Closed:** LLJ3265 (level 3) was flagged Yes in the course list; it was corrected to No. A unit test
 now checks that no level-3 course in the list is flagged Yes.

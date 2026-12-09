@@ -304,7 +304,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 **Form**
 - Suggestions appear when you type in *Course Code* (any substring) or *Course Name* (2+ characters). Use ↑/↓ to move, Enter to pick and Esc to close; clicking also works. Picking a suggestion fills the form from the predefined course.
 - Typing a code that matches the code rule fills in type, category, level and credit. A field you have edited yourself is never overwritten; auto-filled fields keep updating while you type.
-- *GPA Included* is suggested from the level and course type (`suggestGpaIncluded`) whenever the code, level or course type changes, until you pick it yourself. A course picked from the suggestions keeps its stored flag.
+- *GPA Included* is suggested from the level and course type (`suggestGpaIncluded`) whenever the code, level or course type changes, until you pick it yourself. Picking a suggestion (by code or by name) also applies the rule after the form is filled, since `courses-db.json` leaves `is-gpa-included` blank; a value you chose before picking is kept, and a flag set in the course list would be copied as an exception.
 - Choosing *Yes* for a level-3 course (or picking a level-3 course flagged Yes) shows one warning; the course can still be added.
 - Choosing a type fills in the category.
 - *Show Hidden Fields* reveals the converted fields. Typing a *Converted Course Code* fills the converted name, type, level and credit from the predefined list, or from the code rule when the course isn't in the list. The original fields are not touched, and values you chose yourself are kept.
@@ -377,10 +377,11 @@ Otherwise `gpaExclusionReason` returns `dropped`, `no grade`,
 
 If no course qualifies, the GPA shows as `–`.
 
-**Where `is-gpa-included` comes from:** the uploaded file; the predefined
-list when you pick a suggestion; `suggestGpaIncluded` (levels 5–6, and
-compulsory level 4) in the add form; or a manual edit. Levels 4–6 may be
-exceptions to the rule: the stored flag wins. The flag is **not**
+**Where `is-gpa-included` comes from:** the uploaded file;
+`suggestGpaIncluded` (levels 5–6, and compulsory level 4) in the add form,
+for a typed code and for a picked suggestion (the course list leaves the flag
+blank); or a manual edit. Levels 4–6 may be exceptions to the rule: the
+stored flag wins. The flag is **not**
 recalculated when the level changes later, and a converted level doesn't
 change it either.
 
@@ -447,7 +448,7 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
-| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code, GPA flags follow the rule apart from the known exceptions (EEX4373, EEW5611), no level-3 course flagged GPA Included |
+| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code, GPA flags left blank (no exceptions) so the form applies the rule, no level-3 course flagged GPA Included |
 
 The test *"values agree with the course-code rule"* is marked **todo**. It
 lists predefined courses whose type, level or credit doesn't match their
@@ -489,7 +490,7 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 ## 11. Known limitations and open questions
 
 - **No persistence:** data is lost on reload unless you download it.
-- **Course-list GPA flags:** with the rule decided (levels 5–6 and compulsory level 4 by default, exceptions allowed, level 3 never), the only differences are the exceptions EEX4373 and EEW5611. (`LLJ3265`, a level-3 course flagged `Yes`, was corrected to `No`.)
+- **Course-list GPA flags:** `courses-db.json` leaves every `is-gpa-included` blank, so the add form selects the flag by the rule (levels 5–6 and compulsory level 4; level 3 never). Exceptions are set by the user in the form or the tables.
 - **The GPA flag doesn't follow the level:** editing a course's level doesn't update `is-gpa-included`.
 - **Converted courses don't affect duplicate checks:** adding a course whose code is another course's converted code isn't rejected.
 - Only the `Drop` status is excluded from GPA. An `Ongoing` course that has a grade would count.

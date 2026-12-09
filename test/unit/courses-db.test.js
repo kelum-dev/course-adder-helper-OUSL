@@ -39,10 +39,6 @@ describe('courses-db.json', () => {
     assert.deepEqual(problems, []);
   });
 
-  test('GPA Included is blank (left to the rule) or "Yes"; no course is set to "No"', () => {
-    const values = [...new Set(courses.map(c => c['is-gpa-included']))].sort();
-    assert.deepEqual(values, ['', 'Yes']);
-  });
 
   test('category matches the type code', () => {
     for (const c of courses) assert.equal(c.category, TYPE_CODES[c.type], c['course-code']);
@@ -51,11 +47,12 @@ describe('courses-db.json', () => {
   // GPA flag: levels 5–6 and compulsory level-4 courses are included by default.
   // Levels 4–6 may be exceptions; level 3 never counts towards the Real GPA.
   // A blank flag is not an exception: the rule decides it.
-  test('set GPA flags follow the rule, apart from the known level 4–6 exception', () => {
+  test('GPA flags are left blank, so the add form selects them by the rule', () => {
     const exceptions = courses
       .filter(c => c['is-gpa-included'] !== '' && c['is-gpa-included'] !== suggestGpaIncluded(c.level, c['course-type']))
       .map(c => `${c['course-code']}=${c['is-gpa-included']}`);
-    assert.deepEqual(exceptions, ['EEX4373=Yes']);
+    assert.deepEqual(exceptions, [], 'a set flag that differs from the rule is an exception: list it here if intended');
+    assert.ok(courses.every(c => c['is-gpa-included'] === ''), 'all flags are blank');
   });
 
   test('no level-3 course is marked GPA Included', () => {
