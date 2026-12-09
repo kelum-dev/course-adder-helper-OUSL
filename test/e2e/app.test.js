@@ -255,6 +255,145 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     });
   });
 
+  /* ─────────────────────────── Search, filter and sort ─────────────────────────── */
+
+  describe('registered table search, filter and sort', () => {
+    test('the toolbar appears with data and lists the values in the file', async () => {
+      const s = await page.run(async (t, data) => {
+        const hiddenBefore = t.$('regToolbar').hidden;
+        await t.upload(data);
+        const options = key => [...document.querySelector(`#regToolbar [data-filter="${key}"]`).options].map(o => o.textContent);
+        return {
+          hiddenBefore,
+          hiddenAfter: t.$('regToolbar').hidden,
+          count: t.$('regShowing').textContent,
+          clearDisabled: t.$('regClearFilters').disabled,
+          level: options('level'),
+          type: options('type').slice(0, 2),
+          filters: [...document.querySelectorAll('#regToolbar [data-filter]')].map(el => el.dataset.filter),
+        };
+      }, FIXTURE);
+      assert.equal(s.hiddenBefore, true);
+      assert.equal(s.hiddenAfter, false);
+      assert.equal(s.count, 'Showing 9 of 9');
+      assert.equal(s.clearDisabled, true);
+      assert.deepEqual(s.level, ['Level: All', '3', '4', '5', '6', 'Level: (empty)']);
+      assert.deepEqual(s.type, ['Type: All', 'E – English']);
+      assert.deepEqual(s.filters, ['level', 'type', 'category', 'credit', 'semester', 'status',
+        'year-taken', 'duration', 'grade', 'is-gpa-included', 'course-type']);
+    });
+
+    test('search, filters and "problems only" narrow the rows; Clear shows them all again', async () => {
+      const s = await page.run(async (t, data) => {
+        const f = key => `#regToolbar [data-filter="${key}"]`;
+        await t.upload(data);
+        const codes = () => t.dataRows('registeredTable').map(r => t.cellValue(r, 'course-code'));
+        const out = {};
+        t.type('regSearch', 'eei');
+        out.search = codes();
+        t.select(document.querySelector(f('status')), 'Ongoing');
+        out.searchAndStatus = codes();
+        out.count = t.$('regShowing').textContent;
+        out.clearEnabled = !t.$('regClearFilters').disabled;
+        t.$('regClearFilters').click();
+        out.cleared = { rows: codes().length, search: t.$('regSearch').value, status: document.querySelector(f('status')).value };
+        t.select(document.querySelector(f('grade')), '__blank__');
+        t.select(document.querySelector(f('credit')), '4');
+        out.blankGrade4Credit = codes();
+        t.$('regClearFilters').click();
+        t.$('regProblemsOnly').click();
+        out.problems = codes();
+        t.$('regProblemsOnly').click();
+        t.type('regSearch', 'no such course');
+        out.none = { text: t.rows('registeredTable')[0].textContent.trim(), count: t.$('regShowing').textContent };
+        return out;
+      }, FIXTURE);
+      assert.deepEqual(s.search, ['EEI3262', 'EEI4346', 'EEI5466', 'EEI6366']);
+      assert.deepEqual(s.searchAndStatus, ['EEI6366']);
+      assert.equal(s.count, 'Showing 1 of 9');
+      assert.equal(s.clearEnabled, true);
+      assert.deepEqual(s.cleared, { rows: 9, search: '', status: '' });
+      assert.deepEqual(s.blankGrade4Credit, ['MHZ5375', 'EGAP']);
+      assert.deepEqual(s.problems, ['EGAP']);
+      assert.deepEqual(s.none, { text: 'No courses match the current search and filters.', count: 'Showing 0 of 9' });
+    });
+
+    test('header clicks sort ascending, descending, then back to the stored order', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        const codes = () => t.dataRows('registeredTable').map(r => t.cellValue(r, 'course-code'));
+        const header = key => document.querySelector(`#registeredTable [data-sort="${key}"]`);
+        const out = {};
+        header('credit').click();
+        out.asc = { first: codes()[0], aria: header('credit').closest('th').getAttribute('aria-sort') };
+        header('credit').click();
+        out.desc = { first: codes()[0], aria: header('credit').closest('th').getAttribute('aria-sort') };
+        header('credit').click();
+        out.none = { codes: codes(), aria: header('credit').closest('th').getAttribute('aria-sort') };
+        header('grade').click();
+        out.grade = codes();
+        out.focus = document.activeElement === header('grade');
+        return out;
+      }, FIXTURE);
+      assert.deepEqual(s.asc, { first: 'AGM3263', aria: 'ascending' });
+      assert.deepEqual(s.desc, { first: 'EEW5611', aria: 'descending' });
+      assert.deepEqual(s.none, { codes: FIXTURE.map(c => c['course-code']), aria: null });
+      assert.deepEqual(s.grade, ['EEX4373', 'EEI3262', 'EEI4346', 'EEI5466', 'AGM3263', 'MHZ5375', 'EEW5611', 'EEI6366', 'EGAP']);
+      assert.equal(s.focus, true, 'focus stays on the header button after re-rendering');
+    });
+
+    test('edits and deletes in a sorted, filtered view change the right course', async () => {
+      const s = await page.run(async (t, data) => {
+        const f = key => `#regToolbar [data-filter="${key}"]`;
+        await t.upload(data);
+        document.querySelector('#registeredTable [data-sort="level"]').click();
+        document.querySelector('#registeredTable [data-sort="level"]').click(); // descending
+        t.select(document.querySelector(f('type')), 'I');
+        const first = t.dataRows('registeredTable')[0]; // EEI6366
+        t.select(first.querySelector('[data-key=grade]'), 'B');
+        __t.confirmAnswer = true;
+        t.dataRows('registeredTable')[1].querySelector('[data-action=delete]').click(); // EEI5466
+        t.$('btnDownload').click();
+        const saved = (await t.lastDownload()).data;
+        return {
+          grade: saved.find(c => c['course-code'] === 'EEI6366').grade,
+          deleted: !saved.some(c => c['course-code'] === 'EEI5466'),
+          count: saved.length,
+          rows: t.dataRows('registeredTable').map(r => t.cellValue(r, 'course-code')),
+          gradeOptions: [...document.querySelector(f('grade')).options].map(o => o.value).includes('B'),
+        };
+      }, FIXTURE);
+      assert.deepEqual(s, { grade: 'B', deleted: true, count: 8, rows: ['EEI6366', 'EEI4346', 'EEI3262'], gradeOptions: true });
+    });
+
+    test('loading a new file clears the search, filters and sort', async () => {
+      const s = await page.run(async (t, data) => {
+        const f = key => `#regToolbar [data-filter="${key}"]`;
+        await t.upload(data);
+        t.type('regSearch', 'eei');
+        t.select(document.querySelector(f('status')), 'Completed');
+        document.querySelector('#registeredTable [data-sort="name"]').click();
+        __t.confirmAnswer = true;
+        await t.upload(data);
+        return {
+          rows: t.dataRows('registeredTable').length,
+          search: t.$('regSearch').value,
+          status: document.querySelector(f('status')).value,
+          sorted: document.querySelectorAll('#registeredTable th[aria-sort]').length,
+        };
+      }, FIXTURE);
+      assert.deepEqual(s, { rows: 9, search: '', status: '', sorted: 0 });
+    });
+
+    test('the queue table keeps plain headers and no toolbar', async () => {
+      const s = await page.run(() => ({
+        sortButtons: document.querySelectorAll('#queueTable [data-sort]').length,
+        headers: document.querySelectorAll('#queueTable th').length,
+      }));
+      assert.deepEqual(s, { sortButtons: 0, headers: 14 });
+    });
+  });
+
   /* ─────────────────────────── Download ─────────────────────────── */
 
   describe('download', () => {

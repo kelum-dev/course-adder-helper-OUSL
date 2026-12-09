@@ -6,6 +6,7 @@
 import { TABLE_FIELDS, TYPE_CODES } from '../core/config.js';
 import { courseLabel, hasConversion, isMissingCritical } from '../core/course.js';
 import * as store from '../core/store.js';
+import { viewIndices } from '../core/table-view.js';
 import { escHtml } from '../utils/dom.js';
 import { renderControl } from './field-controls.js';
 import { showToast } from './toast.js';
@@ -30,28 +31,63 @@ function renderRow(course, index) {
   </tr>`;
 }
 
+const SORT_ARIA = { asc: 'ascending', desc: 'descending' };
+
+function headerCell(field, view) {
+  const label = escHtml(field.label);
+  if (!view) return `<th>${label}</th>`;
+  const dir = view.sort?.key === field.key ? view.sort.dir : null;
+  const arrow = dir === 'asc' ? '▲' : dir === 'desc' ? '▼' : '↕';
+  return `<th${dir ? ` aria-sort="${SORT_ARIA[dir]}"` : ''}>
+    <button type="button" class="th-sort${dir ? ' active' : ''}" data-sort="${field.key}" title="Sort by ${label}">${label} <span class="sort-arrow" aria-hidden="true">${arrow}</span></button>
+  </th>`;
+}
+
 /**
  * @param source      store.SOURCES value this table displays
  * @param table       the <table> element
  * @param emptyText   message shown when there are no courses
  * @param onEdit      (source, index) => void – opens the full edit modal
+ * @param view        optional search/filter/sort state (see core/table-view.js); when given,
+ *                    headers sort on click and only matching rows are shown
+ * @param onRender    optional ({ shown, total }) => void, called after every render
+ * @returns {{ render: () => void }}
  */
-export function createCourseTable({ source, table, emptyText, onEdit }) {
-  table.innerHTML = `
-    <thead><tr>${TABLE_FIELDS.map(f => `<th>${escHtml(f.label)}</th>`).join('')}<th>Actions</th></tr></thead>
-    <tbody></tbody>`;
+export function createCourseTable({ source, table, emptyText, onEdit, view = null, onRender = () => {} }) {
+  table.innerHTML = '<thead><tr></tr></thead><tbody></tbody>';
+  const headRow = table.tHead.rows[0];
   const tbody = table.tBodies[0];
   const columnCount = TABLE_FIELDS.length + 1;
 
+  function renderHeader() {
+    headRow.innerHTML = `${TABLE_FIELDS.map(f => headerCell(f, view)).join('')}<th>Actions</th>`;
+  }
+
   function render() {
+    renderHeader();
     const courses = store.getCourses(source);
-    if (courses.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${columnCount}" class="empty-cell">${escHtml(emptyText)}</td></tr>`;
+    const indices = view ? viewIndices(courses, view) : courses.map((_, i) => i);
+    onRender({ shown: indices.length, total: courses.length });
+    if (courses.length === 0 || indices.length === 0) {
+      const text = courses.length === 0 ? emptyText : 'No courses match the current search and filters.';
+      tbody.innerHTML = `<tr><td colspan="${columnCount}" class="empty-cell">${escHtml(text)}</td></tr>`;
       return;
     }
-    tbody.innerHTML = courses.map(renderRow).join('');
-    [...tbody.rows].forEach((row, i) => applyHighlight(row, courses[i]));
+    tbody.innerHTML = indices.map(i => renderRow(courses[i], i)).join('');
+    [...tbody.rows].forEach((row, n) => applyHighlight(row, courses[indices[n]]));
   }
+
+  // Header clicks cycle the sort: ascending → descending → stored order.
+  headRow.addEventListener('click', e => {
+    const button = e.target.closest('[data-sort]');
+    if (!button || !view) return;
+    const key = button.dataset.sort;
+    if (view.sort?.key !== key) view.sort = { key, dir: 'asc' };
+    else if (view.sort.dir === 'asc') view.sort = { key, dir: 'desc' };
+    else view.sort = null;
+    render();
+    headRow.querySelector(`[data-sort="${key}"]`)?.focus();
+  });
 
   // Inline edits (selects also fire "input").
   tbody.addEventListener('input', e => {
@@ -92,4 +128,5 @@ export function createCourseTable({ source, table, emptyText, onEdit }) {
   });
 
   render();
+  return { render };
 }
