@@ -2,7 +2,7 @@
 
 Course Adder Helper: a backend-free OUSL course registration helper. Plain
 HTML/CSS/ES modules, no framework, no build step, no npm dependencies. Full
-docs are in `docs/DOCUMENTATION.md`; requirements are in `Instructions.md`
+docs are in `docs/DOCUMENTATION.md`; requirements are in `docs/REQUIREMENTS.md`
 (local only).
 
 ## Commands
@@ -38,7 +38,6 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
 
 ## Git
 
-- Never commit `Instructions.md` (it's listed in `.git/info/exclude`).
 - Commit with the locally configured git identity; don't override the author.
 - Commit only when asked. Write descriptive messages that cover what changed, what's new and the test results.
 - The default branch is `main`, tracking `origin/main` (https://github.com/kelum-dev/course-adder-helper-OUSL).
