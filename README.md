@@ -3,7 +3,9 @@
 A backend-free web app for managing registered university courses: upload a
 JSON file of registered courses, edit them, add new courses (with suggestions
 from a predefined course list), view statistics and GPA, and download the
-updated JSON.
+updated JSON. Courses converted after a syllabus change use their converted
+type, level and credit in every calculation; credits lost in a conversion
+are kept as *virtual credits* (counted in total credits, not in the GPA).
 
 Full developer documentation (architecture, data model, GPA rules, testing,
 how to extend): [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
@@ -62,6 +64,7 @@ js/
     config.js              Course schema (COURSE_FIELDS), type codes, grade points
     course.js              Normalising uploaded data, code parsing, validation
     gpa.js                 GPA calculation and exclusion rules
+    conversion.js          Converted courses: effective values, virtual credits
     store.js               App state (registered, queue, predefined) + change events
   services/
     file-io.js             Reading uploads, fetching JSON, downloading files
@@ -100,6 +103,7 @@ are swapped are corrected on upload.
   "category": "Engineering", "credit": 3, "semester": 1, "status": "Completed",
   "duration": "1 Semester", "grade": "A", "year-taken": 2024,
   "is-gpa-included": "No", "course-type": "Compulsory",
+  "converted-course-code": "", "converted-name": "", "converted-type": "",
   "converted-level": "", "converted-credit": ""
 }
 ```

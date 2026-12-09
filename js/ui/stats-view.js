@@ -1,17 +1,25 @@
 /**
  * "Statistics" tab. Everything here is derived from the registered
  * courses and re-rendered whenever they change.
+ *
+ * Calculations use effective courses (converted type/level/credit applied,
+ * see core/conversion.js). The data-quality reports (missing properties,
+ * property inventory) look at the stored values.
  */
 import {
   DEFAULT_TARGET_CREDITS, FIELD_BY_KEY, GRADES, GRADE_POINTS, REPORTED_FIELDS, TABLE_FIELDS, TYPE_CODES,
 } from '../core/config.js';
-import { courseLabel, missingFields } from '../core/course.js';
+import { effectiveCourse } from '../core/conversion.js';
+import { courseLabel, hasConversion, missingFields } from '../core/course.js';
 import { calculateGPA, formatGPA, gpaExclusionReason } from '../core/gpa.js';
 import * as store from '../core/store.js';
-import { groupBy, naturalCompare, percent, sumCredits, uniqueSorted } from '../utils/collections.js';
+import {
+  groupBy, naturalCompare, percent, sumCredits, sumTotalCredits, sumVirtualCredits, uniqueSorted,
+} from '../utils/collections.js';
 import { $, cell, escHtml } from '../utils/dom.js';
 
 const registered = () => store.getCourses(store.SOURCES.REGISTERED);
+const effectiveRegistered = () => registered().map(effectiveCourse);
 const byStatus = (courses, status) => courses.filter(c => c.status === status);
 
 /* ── Small rendering helpers ───────────────────────── */
@@ -24,16 +32,28 @@ function setTable(id, headings, rows, emptyText = 'No data') {
     : `<tbody><tr><td class="empty-cell">${emptyText}</td></tr></tbody>`;
 }
 
-/** Course codes, with the full name on hover. */
+/** "EEX4373 Data Science → EEX5373 Data Science" for converted courses. */
+function fullLabel(course) {
+  if (!hasConversion(course)) return courseLabel(course);
+  const target = `${course['converted-course-code'] ?? ''} ${course['converted-name'] ?? ''}`.trim();
+  return `${courseLabel(course)} 🔄 ${target || 'converted'}`;
+}
+
+/** Credits cell: "2 (+1 virtual)" when the course has virtual credits. */
+const creditCell = c => (c['virtual-credit'] > 0
+  ? `${cell(c.credit)} <small class="text-muted">(+${c['virtual-credit']} virtual)</small>`
+  : cell(c.credit));
+
+/** Course codes (🔄 marks converted ones), with the full name on hover. */
 const courseList = list => `<small>${list.map(c =>
-  `<span title="${escHtml(courseLabel(c))}">${escHtml(c['course-code'] || c.name || '?')}</span>`).join(', ')}</small>`;
+  `<span title="${escHtml(fullLabel(c))}">${escHtml(c['course-code'] || c.name || '?')}${hasConversion(c) ? '🔄' : ''}</span>`).join(', ')}</small>`;
 
 /**
  * Generic "group | total | [credits] | courses" table used by the
  * category, level, grade, course-type and GPA-inclusion breakdowns.
  */
-function renderGroupTable(id, { heading, keyFn, sort, formatKey = cell, withCredits = true }) {
-  let groups = [...groupBy(registered(), keyFn)];
+function renderGroupTable(id, courses, { heading, keyFn, sort, formatKey = cell, withCredits = true }) {
+  let groups = [...groupBy(courses, keyFn)];
   if (sort) groups = groups.sort(([a], [b]) => sort(a, b));
   const rows = groups.map(([key, list]) => `<tr>
       <td>${formatKey(key)}</td>
@@ -49,12 +69,14 @@ function renderGroupTable(id, { heading, keyFn, sort, formatKey = cell, withCred
 function renderProgress(courses) {
   const entered = Number($('totalCreditsTarget').value);
   const target = entered > 0 ? entered : DEFAULT_TARGET_CREDITS;
-  const completed = sumCredits(byStatus(courses, 'Completed'));
-  const ongoing = sumCredits(byStatus(courses, 'Ongoing'));
+  const completed = sumTotalCredits(byStatus(courses, 'Completed'));
+  const ongoing = sumTotalCredits(byStatus(courses, 'Ongoing'));
   const remaining = Math.max(0, target - completed - ongoing);
+  const virtual = sumVirtualCredits(courses.filter(c => c.status !== 'Drop'));
 
   $('progressText').textContent =
-    `${completed} completed + ${ongoing} ongoing = ${completed + ongoing} / ${target} (${remaining} remaining)`;
+    `${completed} completed + ${ongoing} ongoing = ${completed + ongoing} / ${target} (${remaining} remaining)`
+    + (virtual > 0 ? `, incl. ${virtual} virtual` : '');
 
   const setSegment = (id, credits, width) => {
     $(id).style.width = `${width}%`;
@@ -74,12 +96,14 @@ function renderSummary(courses) {
     ['Completed', completed.length, 'success'],
     ['Ongoing', ongoing.length, 'warn'],
     ['Dropped', byStatus(courses, 'Drop').length, 'danger'],
-    ['Completed Credits', sumCredits(completed), 'success'],
-    ['Ongoing Credits', sumCredits(ongoing), 'warn'],
+    ['Completed Credits', sumTotalCredits(completed), 'success'],
+    ['Ongoing Credits', sumTotalCredits(ongoing), 'warn'],
     ['GPA-Included Credits', sumCredits(courses.filter(c => c['is-gpa-included'] === 'Yes')), ''],
+    ['Virtual Credits', sumVirtualCredits([...completed, ...ongoing]), 'virtual',
+      'Original credits not covered by a converted course: counted in the total credits, not in the GPA'],
   ];
-  $('summaryStats').innerHTML = cards.map(([label, value, cls]) => `
-    <div class="stat-card ${cls}">
+  $('summaryStats').innerHTML = cards.map(([label, value, cls, title]) => `
+    <div class="stat-card ${cls}"${title ? ` title="${escHtml(title)}"` : ''} data-stat="${escHtml(label)}">
       <div class="stat-val">${value}</div>
       <div class="stat-lbl">${label}</div>
     </div>`).join('');
@@ -108,19 +132,19 @@ function renderGPA(courses) {
     .filter(x => x.reason);
   $('gpaExcluded').innerHTML = excluded.length === 0 ? '' : `
     <h3>⚠️ Excluded from GPA (${excluded.length})</h3>
-    <ul>${excluded.map(x => `<li>${escHtml(courseLabel(x.course))} – ${escHtml(x.reason)}</li>`).join('')}</ul>`;
+    <ul>${excluded.map(x => `<li>${escHtml(fullLabel(x.course))} – ${escHtml(x.reason)}</li>`).join('')}</ul>`;
 }
 
 function renderStatusTable(courses) {
   const rows = [...groupBy(courses, c => c.status || 'Unknown')].map(([status, list]) =>
-    `<tr><td>${escHtml(status)}</td><td>${list.length}</td><td>${sumCredits(list)}</td></tr>`);
+    `<tr><td>${escHtml(status)}</td><td>${list.length}</td><td>${sumTotalCredits(list)}</td></tr>`);
   setTable('statusTable', ['Status', 'Courses', 'Credits'], rows);
 }
 
 function renderOngoingTable(courses) {
   const rows = byStatus(courses, 'Ongoing').map(c => `<tr>
-      <td>${escHtml(courseLabel(c))}</td><td>${cell(c.level)}</td><td>${cell(c.semester)}</td>
-      <td>${cell(c.credit)}</td><td>${cell(c.type)}</td><td>${cell(c.category)}</td>
+      <td>${escHtml(fullLabel(c))}</td><td>${cell(c.level)}</td><td>${cell(c.semester)}</td>
+      <td>${creditCell(c)}</td><td>${cell(c.type)}</td><td>${cell(c.category)}</td>
     </tr>`);
   setTable('ongoingTable', ['Course', 'Level', 'Sem', 'Credits', 'Type', 'Category'], rows, 'No ongoing courses');
 }
@@ -151,10 +175,10 @@ function populateYearFilter(courses) {
 
 function renderYearTable() {
   const year = $('yearSelect').value;
-  const courses = registered().filter(c => !year || String(c['year-taken']) === year);
+  const courses = effectiveRegistered().filter(c => !year || String(c['year-taken']) === year);
   const rows = courses.map(c => `<tr>
-      <td>${escHtml(courseLabel(c))}</td><td>${cell(c['year-taken'])}</td><td>${cell(c.semester)}</td>
-      <td>${cell(c.credit)}</td><td>${cell(c.status)}</td>
+      <td>${escHtml(fullLabel(c))}</td><td>${cell(c['year-taken'])}</td><td>${cell(c.semester)}</td>
+      <td>${creditCell(c)}</td><td>${cell(c.status)}</td>
     </tr>`);
   setTable('yearTable', ['Course', 'Year', 'Sem', 'Credits', 'Status'], rows, 'No courses for this year');
 }
@@ -173,10 +197,11 @@ function renderInventory(courses) {
 /* ── Public ────────────────────────────────────────── */
 
 export function renderStats() {
-  const courses = registered();
-  $('statsEmpty').hidden = courses.length > 0;
-  $('statsContent').hidden = courses.length === 0;
-  if (courses.length === 0) return;
+  const stored = registered();
+  $('statsEmpty').hidden = stored.length > 0;
+  $('statsContent').hidden = stored.length === 0;
+  if (stored.length === 0) return;
+  const courses = stored.map(effectiveCourse);
 
   renderProgress(courses);
   renderSummary(courses);
@@ -185,38 +210,38 @@ export function renderStats() {
   renderOngoingTable(courses);
 
   const gradeOrder = [...GRADES, '–'];
-  renderGroupTable('categoryTable', {
+  renderGroupTable('categoryTable', courses, {
     heading: 'Category',
     keyFn: c => c.type || 'Unknown',
     sort: naturalCompare, // keys aren't always strings (e.g. a numeric type in an uploaded file)
     formatKey: t => `<span class="badge badge-blue">${escHtml(t)}</span> ${escHtml(TYPE_CODES[t] ?? '')}`,
   });
-  renderGroupTable('levelTable', { heading: 'Level', keyFn: c => c.level || 'Unknown', sort: naturalCompare });
-  renderGroupTable('gradeTable', {
+  renderGroupTable('levelTable', courses, { heading: 'Level', keyFn: c => c.level || 'Unknown', sort: naturalCompare });
+  renderGroupTable('gradeTable', courses, {
     heading: 'Grade',
     keyFn: c => c.grade || '–',
     sort: (a, b) => gradeOrder.indexOf(a) - gradeOrder.indexOf(b),
     formatKey: g => `<strong>${escHtml(g)}</strong>`,
     withCredits: false,
   });
-  renderGroupTable('courseTypeTable', { heading: 'Course Type', keyFn: c => c['course-type'] || 'Unknown', withCredits: false });
-  renderGroupTable('gpaIncTable', {
+  renderGroupTable('courseTypeTable', courses, { heading: 'Course Type', keyFn: c => c['course-type'] || 'Unknown', withCredits: false });
+  renderGroupTable('gpaIncTable', courses, {
     heading: 'GPA Included',
     keyFn: c => c['is-gpa-included'] || 'Unknown',
     formatKey: v => ({ Yes: '✅ Yes', No: '❌ No' })[v] ?? escHtml(v),
     withCredits: false,
   });
 
-  renderMissingTable(courses);
-  renderInventory(courses);
-  populateYearFilter(courses);
+  renderMissingTable(stored);
+  renderInventory(stored);
+  populateYearFilter(stored);
   renderYearTable();
 }
 
 export function initStatsView() {
   $('totalCreditsTarget').value = DEFAULT_TARGET_CREDITS;
   $('totalCreditsDefault').textContent = `(default: ${DEFAULT_TARGET_CREDITS})`;
-  $('totalCreditsTarget').addEventListener('input', () => renderProgress(registered()));
+  $('totalCreditsTarget').addEventListener('input', () => renderProgress(effectiveRegistered()));
   $('yearSelect').addEventListener('change', renderYearTable);
 
   store.subscribe(source => {

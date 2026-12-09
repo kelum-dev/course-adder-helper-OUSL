@@ -14,6 +14,13 @@ export function groupBy(items, keyFn) {
 export const sumCredits = courses =>
   courses.reduce((sum, c) => sum + (Number(c.credit) || 0), 0);
 
+/** Sum of 'virtual-credit' (set on effective courses, see core/conversion.js). */
+export const sumVirtualCredits = courses =>
+  courses.reduce((sum, c) => sum + (Number(c['virtual-credit']) || 0), 0);
+
+/** Credits that count towards the degree total: course credits plus virtual credits. */
+export const sumTotalCredits = courses => sumCredits(courses) + sumVirtualCredits(courses);
+
 export const percent = (value, total) =>
   (total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0);
 

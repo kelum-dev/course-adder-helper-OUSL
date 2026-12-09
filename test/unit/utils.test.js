@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { groupBy, naturalCompare, percent, sumCredits, uniqueSorted } from '../../js/utils/collections.js';
+import {
+  groupBy, naturalCompare, percent, sumCredits, sumTotalCredits, sumVirtualCredits, uniqueSorted,
+} from '../../js/utils/collections.js';
 import { cell, escHtml } from '../../js/utils/dom.js';
 
 describe('groupBy', () => {
@@ -16,6 +18,12 @@ describe('sumCredits', () => {
   test('sums numeric and string credits, ignoring blanks and junk', () => {
     assert.equal(sumCredits([{ credit: 3 }, { credit: '2' }, { credit: '' }, { credit: 'x' }, {}]), 5);
   });
+});
+
+describe('sumVirtualCredits / sumTotalCredits', () => {
+  const courses = [{ credit: 2, 'virtual-credit': 1 }, { credit: 3 }, { credit: 4, 'virtual-credit': 0 }];
+  test('virtual credits are summed separately', () => assert.equal(sumVirtualCredits(courses), 1));
+  test('total = credits + virtual credits', () => assert.equal(sumTotalCredits(courses), 10));
 });
 
 describe('percent', () => {

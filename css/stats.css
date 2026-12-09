@@ -22,6 +22,7 @@
 .stat-card .stat-lbl { font-size: .78rem; color: var(--clr-muted); margin-top: .2rem; }
 .stat-card.success .stat-val { color: var(--clr-success); }
 .stat-card.warn    .stat-val { color: var(--clr-warn); }
+.stat-card.virtual .stat-val { color: var(--clr-hl-conv-b); }
 .stat-card.danger  .stat-val { color: var(--clr-danger); }
 
 /* ── Credit progress ───────────────────────────────── */

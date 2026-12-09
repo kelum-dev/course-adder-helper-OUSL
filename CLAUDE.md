@@ -28,12 +28,18 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
 - `type` is the one-letter code (X, I, M…) and `category` is the full name; `normalizeCourse` fixes swapped values.
 - Course code `EEX3345`: index 2 = type, 3 = level, 4 = credit; levels 5–6 are GPA-included.
 - Real GPA = gradable courses with `is-gpa-included === 'Yes'`; Overall GPA = all gradable courses.
+- Statistics use `effectiveCourse()` (`js/core/conversion.js`): converted type/level/credit replace the
+  originals. A lower converted credit leaves `virtual-credit`, counted in total credits (`sumTotalCredits`)
+  but never in the GPA or the category/level breakdowns (statistics tab and queue). Data-quality reports use
+  the stored values.
 
 ## Testing conventions
 
 - Unit tests are in `test/unit/*.test.js`; browser tests in `test/e2e/app.test.js` use `harness.js` (`page.run(fn, ...args)`).
 - E2E suites for the Add tab must switch to that tab first; hidden panels can't receive focus.
 - `test/fixtures/registered-courses.json` has hand-checked results: 18 completed + 9 ongoing credits, Real GPA 3.67, Overall GPA 3.60.
+- Converted courses: unit tests in `test/unit/conversion.test.js`; browser tests in the
+  "converted courses (BR-11, BR-12)" group, which builds data with `convert({ CODE: { ...fields } })`.
 - When fixing a bug, add a test that fails without the fix.
 
 ## Git
@@ -48,5 +54,4 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
 
 - 15 level-4 courses in `data/courses-db.json` are marked `is-gpa-included: Yes`, and EEW5611 (level 5)
   is marked `No`, which contradicts the levels 5–6 rule. Don't "fix" the data or the rule without asking.
-- Real GPA ignores `converted-level` and `converted-credit`, and the GPA flag doesn't follow level edits.
-  Any change here needs the user's decision.
+- The GPA flag doesn't follow level edits or a converted level. Any change here needs the user's decision.

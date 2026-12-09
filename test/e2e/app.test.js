@@ -49,9 +49,10 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       }));
       assert.deepEqual(s.fields, [
         'course-code', 'name', 'level', 'type', 'category', 'credit', 'semester', 'status', 'duration',
-        'grade', 'year-taken', 'is-gpa-included', 'course-type', 'converted-level', 'converted-credit',
+        'grade', 'year-taken', 'is-gpa-included', 'course-type',
+        'converted-course-code', 'converted-name', 'converted-type', 'converted-level', 'converted-credit',
       ]);
-      assert.deepEqual(s.hiddenShown, [false, false]);
+      assert.deepEqual(s.hiddenShown, [false, false, false, false, false]);
     });
 
     test('tabs switch panels', async () => {
@@ -101,6 +102,19 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         return ['course-code', 'name', 'level', 'type', 'category', 'year-taken', 'status'].map(k => t.cellValue(row, k));
       });
       assert.deepEqual(s, ['AGM3263', 'Comm', '3', 'M', 'Management', '2022', 'Completed']);
+    });
+
+    test('a one-letter category is shown and saved as the full name', async () => {
+      const s = await page.run(async t => {
+        await t.upload([{ 'course-code': 'EEI3262', name: 'OOP', type: 'I', category: 'I' }]);
+        const row = t.dataRows('registeredTable')[0];
+        const view = [t.cellValue(row, 'type'), t.cellValue(row, 'category')];
+        t.$('btnDownload').click();
+        const saved = (await t.lastDownload()).data[0];
+        return { view, saved: [saved.type, saved.category] };
+      });
+      assert.deepEqual(s.view, ['I', 'Industrial']);
+      assert.deepEqual(s.saved, ['I', 'Industrial']);
     });
 
     test('lower-case status values are recognised', async () => {
@@ -435,6 +449,22 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s, { cancelled: 0, formKept: 'ZZZ9999', accepted: 1, asked: 2 });
     });
 
+    test('a converted course code fills the converted fields from the predefined list', async () => {
+      const s = await page.run(t => {
+        t.type('add-course-code', 'EEX4373');
+        t.type('add-converted-course-code', 'eei3262'); // DB: credit 3, though the code says 2
+        const read = () => ['converted-name', 'converted-type', 'converted-level', 'converted-credit']
+          .map(k => t.$('add-' + k).value);
+        const fromDb = read();
+        t.select('add-converted-credit', '1'); // user override is kept
+        t.type('add-converted-course-code', 'EEM5999'); // not in the DB: code rule only
+        return { fromDb, fromCode: read(), original: t.$('add-type').value };
+      });
+      assert.deepEqual(s.fromDb, ['Introduction to Object Oriented Programming', 'I', '3', '3']);
+      assert.deepEqual(s.fromCode, ['', 'M', '5', '1'], 'the stale name is cleared, the user\'s credit kept');
+      assert.equal(s.original, 'X', 'the original fields are not touched');
+    });
+
     test('hidden fields can be shown and are saved', async () => {
       const s = await page.run(async t => {
         t.$('btnToggleHidden').click();
@@ -555,7 +585,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
           focused: document.activeElement.id,
         };
       }, FIXTURE);
-      assert.deepEqual(s, { open: true, title: 'Edit: EEX4373 Data Science', fields: 15, convertedLevel: '5', focused: 'edit-course-code' });
+      assert.deepEqual(s, { open: true, title: 'Edit: EEX4373 Data Science', fields: 18, convertedLevel: '5', focused: 'edit-course-code' });
     });
 
     test('Save applies changes; Cancel, ✕, Escape and backdrop discard them', async () => {
@@ -627,8 +657,49 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.equal(parseFloat(s.ongoingWidth), 7.2);    //  9 / 125
       assert.deepEqual(Object.fromEntries(s.cards), {
         'Total Courses': '9', Completed: '6', Ongoing: '2', Dropped: '1',
-        'Completed Credits': '18', 'Ongoing Credits': '9', 'GPA-Included Credits': '22',
+        'Completed Credits': '18', 'Ongoing Credits': '9', 'GPA-Included Credits': '22', 'Virtual Credits': '0',
       });
+    });
+
+    test('converted type, level and credit are used, with virtual credits shown', async () => {
+      // EEX4373 Data Science: 3 credits, level 4, type X, A+, GPA Yes → converted to 2 credits, level 6, type I.
+      const data = FIXTURE.map(c => (c['course-code'] !== 'EEX4373' ? c : {
+        ...c, 'converted-course-code': 'EEI6273', 'converted-name': 'Applied Data Science',
+        'converted-type': 'I', 'converted-level': 6, 'converted-credit': 2,
+      }));
+      const s = await page.run(async (t, data) => {
+        await t.upload(data); t.tab('stats');
+        const col = (id, i = 0) => t.rows(id).map(r => r.cells[i].textContent.trim());
+        const cards = Object.fromEntries([...t.$('summaryStats').children]
+          .map(c => [c.querySelector('.stat-lbl').textContent, c.querySelector('.stat-val').textContent]));
+        const yearRow = t.rows('yearTable').find(r => r.cells[0].textContent.startsWith('EEX4373'));
+        return {
+          text: t.$('progressText').textContent,
+          cards,
+          virtualTitle: t.$('summaryStats').querySelector('.stat-card.virtual').title,
+          gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
+          status: t.tableText('statusTable'),
+          category: col('categoryTable'),
+          categoryCredits: col('categoryTable', 2),
+          level6: t.tableText('levelTable').find(r => r[0] === '6'),
+          year: [yearRow.cells[0].textContent, yearRow.cells[3].textContent],
+        };
+      }, data);
+      // Completed credits stay 18 (2 converted + 1 virtual), but only 2 count in the GPA.
+      assert.equal(s.text, '18 completed + 9 ongoing = 27 / 125 (98 remaining), incl. 1 virtual');
+      assert.equal(s.cards['Completed Credits'], '18');
+      assert.equal(s.cards['GPA-Included Credits'], '21');
+      assert.equal(s.cards['Virtual Credits'], '1');
+      assert.match(s.virtualTitle, /not in the GPA/);
+      // Real: (3.7×3 + 3.3×3 + 4×2) / 8 = 29 / 8 = 3.625 · Overall: (50.4 − 12 + 8) / 13 = 3.569
+      assert.deepEqual(s.gpa, ['3.63', '3.57']);
+      assert.deepEqual(s.status[0], ['Completed', '6', '18']);
+      // Category uses the converted type: X disappears, I gains 2 credits (not the virtual one).
+      assert.deepEqual(s.category, ['E English', 'I Industrial', 'M Management', 'W Industrial Placement', 'Z Mathematics']);
+      assert.deepEqual(s.categoryCredits, ['4', '14', '2', '6', '4']);
+      assert.equal(s.level6[0], '6');
+      assert.match(s.level6.at(-1), /EEX4373/);
+      assert.deepEqual(s.year, ['EEX4373 Data Science 🔄 EEI6273 Applied Data Science', '2 (+1 virtual)']);
     });
 
     test('credit target can be changed; invalid targets fall back to the default', async () => {
@@ -675,6 +746,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
           category: col('categoryTable'),
           categoryCredits: col('categoryTable', 2),
           level: col('levelTable'),
+          levelCourses: Object.fromEntries(t.tableText('levelTable').map(r => [r[0], r.at(-1)])),
           grade: col('gradeTable'),
           courseType: t.tableText('courseTypeTable').map(r => r.slice(0, 2)),
           gpaInc: t.tableText('gpaIncTable').map(r => r.slice(0, 2)),
@@ -685,6 +757,9 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s.category, ['E English', 'I Industrial', 'M Management', 'W Industrial Placement', 'X Engineering', 'Z Mathematics']);
       assert.deepEqual(s.categoryCredits, ['4', '12', '2', '6', '3', '4']);
       assert.deepEqual(s.level, ['3', '4', '5', '6', 'Unknown']);
+      // EEX4373 is level 4 with converted level 5, so it counts under level 5 (BR-11).
+      assert.equal(s.levelCourses['4'], 'EEI4346');
+      assert.match(s.levelCourses['5'], /EEX4373🔄/);
       assert.deepEqual(s.grade, ['A+', 'A', 'A-', 'B+', 'B-', '–']);
       assert.deepEqual(s.courseType, [['Compulsory', '7'], ['Elective', '2']]);
       assert.deepEqual(s.gpaInc, [['❌ No', '3'], ['✅ Yes', '6']]);
@@ -742,6 +817,187 @@ describe('Course Adder Helper (browser)', { skip }, () => {
   });
 
   /* ─────────────────────────── Security ─────────────────────────── */
+
+  /* ─────────────────────────── Converted courses ─────────────────────────── */
+
+  describe('converted courses (BR-11, BR-12)', () => {
+    /** The fixture with extra fields set on the course with the given code. */
+    const convert = changes => FIXTURE.map(c => ({ ...c, ...(changes[c['course-code']] ?? {}) }));
+    const readStats = async t => {
+      t.tab('stats');
+      const col = (id, i) => t.rows(id).map(r => r.cells[i].textContent.trim());
+      return {
+        text: t.$('progressText').textContent,
+        cards: Object.fromEntries([...t.$('summaryStats').children]
+          .map(c => [c.querySelector('.stat-lbl').textContent, c.querySelector('.stat-val').textContent])),
+        gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
+        status: t.tableText('statusTable'),
+        ongoing: t.tableText('ongoingTable').map(r => [r[0], r[3]]),
+        categoryCredits: Object.fromEntries(t.tableText('categoryTable').map(r => [r[0], r[2]])),
+        levelCourses: Object.fromEntries(t.tableText('levelTable').map(r => [r[0], r.at(-1)])),
+        gpaInc: t.tableText('gpaIncTable').map(r => r.slice(0, 2)),
+        excluded: [...t.$('gpaExcluded').querySelectorAll('li')].map(e => e.textContent),
+        col,
+      };
+    };
+
+    test('virtual credits of ongoing courses count; dropped courses are left off the card and progress', async () => {
+      // EEI6366 (ongoing, 3 cr) → 1 cr: 2 virtual. MHZ5375 (dropped, 4 cr) → 2 cr: 2 virtual.
+      const data = convert({ EEI6366: { 'converted-credit': 1 }, MHZ5375: { 'converted-credit': 2 } });
+      const s = await page.run(async (t, data, readSrc) => { await t.upload(data); return eval(readSrc)(t); },
+        data, readStats.toString());
+      assert.equal(s.text, '18 completed + 9 ongoing = 27 / 125 (98 remaining), incl. 2 virtual');
+      assert.equal(s.cards['Ongoing Credits'], '9');
+      assert.equal(s.cards['Virtual Credits'], '2');
+      assert.equal(s.cards['GPA-Included Credits'], '18', '22 − 2 − 2: virtual credits are not GPA credits');
+      assert.deepEqual(s.status, [['Completed', '6', '18'], ['Drop', '1', '4'], ['Ongoing', '2', '9']]);
+      assert.deepEqual(s.ongoing.find(r => r[0].startsWith('EEI6366')), [
+        'EEI6366 Big data Technologies & Distributed Systems 🔄 converted', '1 (+2 virtual)']);
+      assert.equal(s.categoryCredits['I Industrial'], '10', 'breakdowns use converted credits only');
+      assert.equal(s.categoryCredits['Z Mathematics'], '2');
+    });
+
+    test('a converted credit equal to or higher than the original gives no virtual credit', async () => {
+      // AGM3263: 2 → 2. EEI3262 (A, GPA No): 3 → 4.
+      const data = convert({ AGM3263: { 'converted-credit': 2 }, EEI3262: { 'converted-credit': 4 } });
+      const s = await page.run(async (t, data, readSrc) => { await t.upload(data); return eval(readSrc)(t); },
+        data, readStats.toString());
+      assert.equal(s.text, '19 completed + 9 ongoing = 28 / 125 (97 remaining)');
+      assert.equal(s.cards['Virtual Credits'], '0');
+      // Overall: (50.4 − 4×3 + 4×4) / 15 = 54.4 / 15 = 3.63; Real unchanged (EEI3262 is not GPA-included).
+      assert.deepEqual(s.gpa, ['3.67', '3.63']);
+    });
+
+    test('a converted level does not change the GPA flag (BR-02)', async () => {
+      const data = convert({ EEI3262: { 'converted-level': 6 } }); // level 3, GPA No, grade A
+      const s = await page.run(async (t, data, readSrc) => { await t.upload(data); return eval(readSrc)(t); },
+        data, readStats.toString());
+      assert.match(s.levelCourses['6'], /EEI3262🔄/);
+      assert.deepEqual(s.gpaInc, [['❌ No', '3'], ['✅ Yes', '6']]);
+      assert.deepEqual(s.gpa, ['3.67', '3.60']);
+    });
+
+    test('converted courses are marked 🔄 and labelled with the converted course', async () => {
+      const data = convert({
+        EEX4373: { 'converted-course-code': 'EEI6273', 'converted-name': 'Applied Data Science', 'converted-type': 'I' },
+        EGAP: { 'converted-course-code': 'EEE1234' },
+      });
+      const s = await page.run(async (t, data) => {
+        await t.upload(data); t.tab('stats');
+        const span = [...t.$('categoryTable').querySelectorAll('span[title]')].find(e => e.textContent.startsWith('EEX4373'));
+        return {
+          text: span.textContent, title: span.title,
+          excluded: [...t.$('gpaExcluded').querySelectorAll('li')].map(e => e.textContent).at(-1),
+        };
+      }, data);
+      assert.equal(s.text, 'EEX4373🔄');
+      assert.equal(s.title, 'EEX4373 Data Science 🔄 EEI6273 Applied Data Science');
+      assert.equal(s.excluded, 'EGAP English for General Academic Purposes 🔄 EEE1234 – no grade');
+    });
+
+    test('any converted field marks a row as converted, and edits update rows and statistics live', async () => {
+      const data = convert({ AGM3263: { 'converted-name': 'Professional Communication' } });
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        const rows = () => t.dataRows('registeredTable');
+        const before = { agm: rows()[0].classList.contains('hl-converted'), badge: t.$('convertedCount').textContent };
+
+        // EEI3262 (3 cr): set converted credit 2 in the edit modal.
+        rows()[1].querySelector('[data-action=edit]').click();
+        t.select('edit-converted-credit', '2');
+        t.$('editForm').requestSubmit();
+        t.tab('stats');
+        const card = label => [...t.$('summaryStats').children]
+          .find(c => c.querySelector('.stat-lbl').textContent === label).querySelector('.stat-val').textContent;
+        const edited = {
+          row: rows()[1].classList.contains('hl-converted'), badge: t.$('convertedCount').textContent,
+          virtual: card('Virtual Credits'), completed: card('Completed Credits'),
+        };
+
+        // Clear it again.
+        rows()[1].querySelector('[data-action=edit]').click();
+        t.select('edit-converted-credit', '');
+        t.$('editForm').requestSubmit();
+        const cleared = { row: rows()[1].classList.contains('hl-converted'), virtual: card('Virtual Credits') };
+        return { before, edited, cleared };
+      }, data);
+      assert.deepEqual(s.before, { agm: true, badge: '🔄 2 converted' });
+      assert.deepEqual(s.edited, { row: true, badge: '🔄 3 converted', virtual: '1', completed: '18' });
+      assert.deepEqual(s.cleared, { row: false, virtual: '0' });
+    });
+
+    test('the missing-properties report and inventory check stored values, not converted ones', async () => {
+      const data = convert({ EGAP: { 'converted-level': 3 } }); // level is blank
+      const s = await page.run(async (t, data) => {
+        await t.upload(data); t.tab('stats');
+        const egap = t.rows('missingTable').find(r => r.cells[0].textContent.startsWith('EGAP'));
+        const inventory = Object.fromEntries(t.tableText('inventoryTable').map(r => [r[0], r[1]]));
+        return { missing: egap.cells[egap.cells.length - 1].textContent, level: inventory.Level };
+      }, data);
+      assert.match(s.missing, /Level/);
+      assert.equal(s.level, '8 / 9');
+    });
+
+    test('downloads keep the original and the converted values', async () => {
+      const data = convert({ EEX4373: {
+        'converted-course-code': 'EEI6273', 'converted-name': 'Applied Data Science',
+        'converted-type': 'I', 'converted-level': 6, 'converted-credit': 2,
+      } });
+      const c = await page.run(async (t, data) => {
+        await t.upload(data);
+        t.$('btnDownload').click();
+        return (await t.lastDownload()).data[7];
+      }, data);
+      assert.deepEqual(
+        [c.type, c.category, c.level, c.credit],
+        ['X', 'Engineering', 4, 3],
+      );
+      assert.deepEqual(
+        [c['converted-course-code'], c['converted-name'], c['converted-type'], c['converted-level'], c['converted-credit']],
+        ['EEI6273', 'Applied Data Science', 'I', 6, 2],
+      );
+      assert.equal('virtual-credit' in c, false, 'derived values are never stored');
+    });
+
+    test('converted fields in other spellings are normalised on upload (BR-03)', async () => {
+      const s = await page.run(async t => {
+        await t.upload([{
+          courseCode: 'EEX4373', name: 'Data Science', credit: 3, status: 'Completed',
+          convertedType: 'industrial', 'Converted Code': 'eei6273', 'Converted Course Name': 'Applied Data Science',
+          convertedLevel: '6', convertedCredit: '2',
+        }]);
+        t.dataRows('registeredTable')[0].querySelector('[data-action=edit]').click();
+        const modalType = t.$('edit-converted-type').value;
+        t.$('cancelEditBtn').click();
+        t.$('btnDownload').click();
+        return { modalType, data: (await t.lastDownload()).data[0] };
+      });
+      assert.equal(s.modalType, 'I');
+      assert.deepEqual(
+        [s.data['converted-type'], s.data['converted-course-code'], s.data['converted-name'], s.data['converted-level'], s.data['converted-credit']],
+        ['I', 'EEI6273', 'Applied Data Science', 6, 2],
+      );
+    });
+
+    test('queue statistics use converted values; total credits include virtual credits (FR-QUE-02)', async () => {
+      const s = await page.run(async t => {
+        t.tab('add');
+        t.$('btnToggleHidden').click();
+        await t.submitAdd({
+          'course-code': 'EEX4373', name: 'Data Science', 'course-type': 'Elective',
+          'converted-type': 'I', 'converted-level': '6', 'converted-credit': '2',
+        });
+        const body = t.$('queueStatsBody');
+        const tables = [...body.querySelectorAll('.q-breakdown table')]
+          .map(tb => [...tb.tBodies[0].rows].map(r => [...r.cells].map(c => c.textContent.trim())));
+        return { chips: [...body.querySelectorAll('.q-val')].map(e => e.textContent), category: tables[0], level: tables[1] };
+      });
+      assert.deepEqual(s.chips, ['1', '3', '0', '1'], 'total credits = 2 converted + 1 virtual');
+      // Breakdowns use the converted credit only (BR-12).
+      assert.deepEqual(s.category, [['I', '1', '2']]);
+      assert.deepEqual(s.level, [['Level 6', '1', '2']]);
+    });
+  });
 
   describe('untrusted file content', () => {
     test('HTML in uploaded values is shown as text, never executed', async () => {

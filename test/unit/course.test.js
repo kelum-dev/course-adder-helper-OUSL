@@ -73,6 +73,17 @@ describe('normalizeCourse', () => {
     assert.equal(c.category, 'Engineering');
   });
 
+  test('a one-letter code in category becomes the full name', () => {
+    const c = normalizeCourse({ type: 'I', category: 'I' });
+    assert.deepEqual([c.type, c.category], ['I', 'Industrial']);
+    assert.equal(normalizeCourse({ Type: 'm', Category: 'm' }).category, 'Management');
+  });
+
+  test('when type and category letters disagree, the type wins', () => {
+    const c = normalizeCourse({ type: 'i', category: 'x' });
+    assert.deepEqual([c.type, c.category], ['I', 'Industrial']);
+  });
+
   test('converts a category name given as the type into code + name', () => {
     const c = normalizeCourse({ type: 'Industrial' });
     assert.equal(c.type, 'I');
@@ -101,6 +112,19 @@ describe('normalizeCourse', () => {
   test('accepts booleans for is-gpa-included', () => {
     assert.equal(normalizeCourse({ 'is-gpa-included': true })['is-gpa-included'], 'Yes');
     assert.equal(normalizeCourse({ 'is-gpa-included': false })['is-gpa-included'], 'No');
+  });
+
+  test('normalises converted fields: code upper-cased, type as code, level/credit as numbers', () => {
+    const c = normalizeCourse({
+      'Converted Code': ' eex5373 ', convertedName: 'Data Science', 'converted_type': 'industrial',
+      'Converted Level': '5', convertedCredit: '2',
+    });
+    assert.deepEqual(
+      [c['converted-course-code'], c['converted-name'], c['converted-type'], c['converted-level'], c['converted-credit']],
+      ['EEX5373', 'Data Science', 'I', 5, 2],
+    );
+    assert.equal(normalizeCourse({ 'converted-type': 'x' })['converted-type'], 'X');
+    assert.equal(normalizeCourse({ 'converted-type': 'Q' })['converted-type'], 'Q', 'unknown values are kept');
   });
 
   test('keeps unknown properties', () => {
@@ -163,6 +187,9 @@ describe('validation helpers', () => {
     assert.equal(hasConversion({ 'converted-level': 4 }), true);
     assert.equal(hasConversion({ 'converted-credit': '3' }), true);
     assert.equal(hasConversion({ 'converted-credit': ' ' }), false);
+    assert.equal(hasConversion({ 'converted-type': 'I' }), true);
+    assert.equal(hasConversion({ 'converted-course-code': 'EEX5373' }), true);
+    assert.equal(hasConversion({ 'converted-name': 'Data Science' }), true);
   });
   test('courseLabel', () => {
     assert.equal(courseLabel({ 'course-code': 'X1', name: 'Name' }), 'X1 Name');
