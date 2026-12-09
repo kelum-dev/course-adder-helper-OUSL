@@ -39,6 +39,20 @@ function fillFromCode(code) {
   }
 }
 
+/** Converted fields filled from the converted course code: original field → converted field. */
+const CONVERTED_TARGETS = { name: 'converted-name', type: 'converted-type', level: 'converted-level', credit: 'converted-credit' };
+
+/** Fill converted name/type/level/credit from the predefined list, or else from the code itself. */
+function fillConvertedFromCode(code) {
+  const known = store.findPredefined(code) ?? {};
+  const derived = deriveFromCode(code);
+  for (const [key, target] of Object.entries(CONVERTED_TARGETS)) {
+    const value = isBlank(known[key]) ? derived[key] : known[key];
+    // A value auto-filled from an earlier code is cleared when the new code doesn't give one.
+    if (!isBlank(value) || autoFilled.has(target)) setField(target, value, { onlyIfAuto: true });
+  }
+}
+
 function setHiddenFieldsVisible(visible) {
   document.querySelectorAll('#addFields [data-hidden-field]').forEach(g => { g.hidden = !visible; });
   $('btnToggleHidden').textContent = visible ? '🔼 Hide Hidden Fields' : '🔽 Show Hidden Fields';
@@ -113,11 +127,12 @@ export function initAddForm() {
   initAutocomplete();
 
   control('course-code').addEventListener('input', e => fillFromCode(e.target.value));
+  control('converted-course-code').addEventListener('input', e => fillConvertedFromCode(e.target.value));
 
   // Once the user touches an auto-filled field it's theirs.
   $('addFields').addEventListener('input', e => {
     const key = e.target.id?.slice(ID_PREFIX.length);
-    if (key !== 'course-code') autoFilled.delete(key);
+    if (key !== 'course-code' && key !== 'converted-course-code') autoFilled.delete(key);
   });
 
   $('addCourseForm').addEventListener('submit', e => {

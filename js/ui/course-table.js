@@ -1,7 +1,7 @@
 /**
  * Inline-editable course table, used for both the registered list and the
  * queue. Edits write straight into the store; rows are highlighted when
- * critical values are missing or a converted level/credit is set.
+ * critical values are missing or any converted value is set.
  */
 import { TABLE_FIELDS, TYPE_CODES } from '../core/config.js';
 import { courseLabel, hasConversion, isMissingCritical } from '../core/course.js';

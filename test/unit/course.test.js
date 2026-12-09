@@ -103,6 +103,19 @@ describe('normalizeCourse', () => {
     assert.equal(normalizeCourse({ 'is-gpa-included': false })['is-gpa-included'], 'No');
   });
 
+  test('normalises converted fields: code upper-cased, type as code, level/credit as numbers', () => {
+    const c = normalizeCourse({
+      'Converted Code': ' eex5373 ', convertedName: 'Data Science', 'converted_type': 'industrial',
+      'Converted Level': '5', convertedCredit: '2',
+    });
+    assert.deepEqual(
+      [c['converted-course-code'], c['converted-name'], c['converted-type'], c['converted-level'], c['converted-credit']],
+      ['EEX5373', 'Data Science', 'I', 5, 2],
+    );
+    assert.equal(normalizeCourse({ 'converted-type': 'x' })['converted-type'], 'X');
+    assert.equal(normalizeCourse({ 'converted-type': 'Q' })['converted-type'], 'Q', 'unknown values are kept');
+  });
+
   test('keeps unknown properties', () => {
     assert.equal(normalizeCourse({ 'Lecturer Name': 'X' })['lecturer-name'], 'X');
   });
@@ -163,6 +176,9 @@ describe('validation helpers', () => {
     assert.equal(hasConversion({ 'converted-level': 4 }), true);
     assert.equal(hasConversion({ 'converted-credit': '3' }), true);
     assert.equal(hasConversion({ 'converted-credit': ' ' }), false);
+    assert.equal(hasConversion({ 'converted-type': 'I' }), true);
+    assert.equal(hasConversion({ 'converted-course-code': 'EEX5373' }), true);
+    assert.equal(hasConversion({ 'converted-name': 'Data Science' }), true);
   });
   test('courseLabel', () => {
     assert.equal(courseLabel({ 'course-code': 'X1', name: 'Name' }), 'X1 Name');

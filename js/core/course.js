@@ -3,7 +3,7 @@
  * validation checks. No DOM access here.
  */
 import {
-  COURSE_FIELDS, CRITICAL_FIELDS, FIELD_BY_KEY, GRADE_POINTS, KEY_ALIASES, TYPE_CODES,
+  COURSE_FIELDS, CONVERTED_FIELDS, CRITICAL_FIELDS, FIELD_BY_KEY, GRADE_POINTS, KEY_ALIASES, TYPE_CODES,
 } from './config.js';
 
 const NUMERIC_KEYS = new Set(COURSE_FIELDS.filter(f => f.numeric).map(f => f.key));
@@ -55,6 +55,14 @@ const typeCodeForName = name =>
  * (Industrial, Engineering…). Some files have them the other way round, or
  * only give the name, so fix those cases and fill a missing category.
  */
+/** A converted type may be given as a name ("Industrial") or in lower case; store the code. */
+function normalizeConvertedType(course) {
+  const t = course['converted-type'];
+  if (isBlank(t)) return;
+  if (isTypeCode(t)) course['converted-type'] = t.trim().toUpperCase();
+  else if (typeCodeForName(t)) course['converted-type'] = typeCodeForName(t);
+}
+
 function reconcileTypeAndCategory(course) {
   if (!isTypeCode(course.type) && isTypeCode(course.category)) {
     [course.type, course.category] = [course.category, course.type];
@@ -84,8 +92,11 @@ export function normalizeCourse(raw) {
     // When two spellings map to the same key, the first non-empty value wins.
     if (isBlank(course[key])) course[key] = normalizeValue(key, rawValue);
   }
-  if (!isBlank(course['course-code'])) course['course-code'] = String(course['course-code']).trim().toUpperCase();
+  for (const key of ['course-code', 'converted-course-code']) {
+    if (!isBlank(course[key])) course[key] = String(course[key]).trim().toUpperCase();
+  }
   reconcileTypeAndCategory(course);
+  normalizeConvertedType(course);
   return course;
 }
 
@@ -114,8 +125,7 @@ export function deriveFromCode(code) {
 
 export const missingFields = (course, keys) => keys.filter(k => isBlank(course[k]));
 export const isMissingCritical = course => missingFields(course, CRITICAL_FIELDS).length > 0;
-export const hasConversion = course =>
-  !isBlank(course['converted-level']) || !isBlank(course['converted-credit']);
+export const hasConversion = course => CONVERTED_FIELDS.some(k => !isBlank(course[k]));
 
 export const courseLabel = course =>
   `${course['course-code'] ?? ''} ${course.name ?? ''}`.trim() || 'Unknown course';

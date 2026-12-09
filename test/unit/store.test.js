@@ -53,7 +53,7 @@ describe('queue operations', () => {
     store.addToQueue({ 'course-code': 'A1' });
     store.updateCourse(QUEUE, 0, { level: '5', 'converted-level': '6' });
     assert.equal(store.getCourse(QUEUE, 0).level, 5);
-    assert.equal(store.getCourse(QUEUE, 0)['converted-level'], '6');
+    assert.equal(store.getCourse(QUEUE, 0)['converted-level'], 6);
     assert.equal(events.at(-1), 'queue:list');
   });
 });

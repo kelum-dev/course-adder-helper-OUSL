@@ -51,7 +51,9 @@ reloading the page clears all data.
 - **Gradable course:** a course that can count towards GPA (see BR-06).
 - **Real GPA:** GPA over gradable courses with `is-gpa-included = Yes`.
 - **Overall GPA:** GPA over all gradable courses.
-- **Converted course:** a course mapped to a new course after a syllabus change; it has a converted level and/or converted credit.
+- **Converted course:** a course mapped to a new course after a syllabus change; any converted field (code, name, type, level, credit) is set.
+- **Effective values:** a course's type, level and credit after conversion: the converted value when set, otherwise the original.
+- **Virtual credits:** the original credits not covered by a lower converted credit; they count towards total credits but not the GPA.
 - **Critical fields:** `course-code`, `name`, `level`, `credit`, `status`.
 
 ---
@@ -124,23 +126,26 @@ tests drive headless Chromium.
 
 ### DM-01 Course fields
 
-| Key                | Label            | Type   | Allowed values                     | In tables |
-| ------------------ | ---------------- | ------ | ---------------------------------- | --------- |
-| `course-code`      | Course Code      | string | 3 letters + 4 digits, e.g. EEX3345 | yes       |
-| `name`             | Course Name      | string | free text                          | yes       |
-| `level`            | Level            | number | 3, 4, 5, 6                         | yes       |
-| `type`             | Type             | string | one-letter type code (DM-02)       | yes       |
-| `category`         | Category         | string | category name (DM-02)              | yes       |
-| `credit`           | Credit           | number | 1–6                                | yes       |
-| `semester`         | Semester         | number | 1–8                                | yes       |
-| `status`           | Status           | string | Ongoing, Completed, Drop           | yes       |
-| `duration`         | Duration         | string | 1 Semester, 2 Semester             | yes       |
-| `grade`            | Grade            | string | grades in DM-03                    | yes       |
-| `year-taken`       | Year Taken       | number | e.g. 2024                          | yes       |
-| `is-gpa-included`  | GPA Included     | string | Yes, No                            | yes       |
-| `course-type`      | Course Type      | string | Compulsory, Elective               | yes       |
-| `converted-level`  | Converted Level  | string | optional                           | hidden    |
-| `converted-credit` | Converted Credit | string | optional                           | hidden    |
+| Key                     | Label                 | Type   | Allowed values                     | In tables |
+| ----------------------- | --------------------- | ------ | ---------------------------------- | --------- |
+| `course-code`           | Course Code           | string | 3 letters + 4 digits, e.g. EEX3345 | yes       |
+| `name`                  | Course Name           | string | free text                          | yes       |
+| `level`                 | Level                 | number | 3, 4, 5, 6                         | yes       |
+| `type`                  | Type                  | string | one-letter type code (DM-02)       | yes       |
+| `category`              | Category              | string | category name (DM-02)              | yes       |
+| `credit`                | Credit                | number | 1–6                                | yes       |
+| `semester`              | Semester              | number | 1–8                                | yes       |
+| `status`                | Status                | string | Ongoing, Completed, Drop           | yes       |
+| `duration`              | Duration              | string | 1 Semester, 2 Semester             | yes       |
+| `grade`                 | Grade                 | string | grades in DM-03                    | yes       |
+| `year-taken`            | Year Taken            | number | e.g. 2024                          | yes       |
+| `is-gpa-included`       | GPA Included          | string | Yes, No                            | yes       |
+| `course-type`           | Course Type           | string | Compulsory, Elective               | yes       |
+| `converted-course-code` | Converted Course Code | string | optional, e.g. EEX5373             | hidden    |
+| `converted-name`        | Converted Course Name | string | optional, free text                | hidden    |
+| `converted-type`        | Converted Type        | string | optional, type code (DM-02)        | hidden    |
+| `converted-level`       | Converted Level       | number | optional, 3–6                      | hidden    |
+| `converted-credit`      | Converted Credit      | number | optional, 1–6                      | hidden    |
 
 **Acceptance criteria:**
 - Course codes are stored in upper case.
@@ -243,7 +248,9 @@ the predefined list or a manual edit. BR-01 only suggests a default when a code 
   - `-` → empty
   - unknown grades are kept as written
 - `true` / `false` become `Yes` / `No`.
-- Course codes are upper-cased.
+- Course codes and converted course codes are upper-cased.
+- `convertedType`, `Converted Code` and `convertedName` become `converted-type`, `converted-course-code` and `converted-name`.
+- A converted type given as a name (`industrial`) becomes its code (`I`).
 
 ### BR-04 Type/Category repair
 **Acceptance criteria:**
@@ -269,14 +276,14 @@ the predefined list or a manual edit. BR-01 only suggests a default when a code 
 - When there are several reasons, they are joined with commas.
 
 ### BR-07 GPA formula
-**Statement:** GPA = Σ(GPVᵢ × CRᵢ) / Σ(CRᵢ), over gradable courses.
+**Statement:** GPA = Σ(GPVᵢ × CRᵢ) / Σ(CRᵢ), over gradable courses, where CRᵢ is the effective credit (BR-11).
 - **Real GPA:** gradable courses with flag Yes.
 - **Overall GPA:** all gradable courses.
 
 **Acceptance criteria:**
 - Shown with 2 decimals.
 - Shown as `–` when no course qualifies.
-- `converted-credit` is not used.
+- A course converted from 3 to 2 credits is weighted by 2; its virtual credit is not in the GPA.
 
 ### BR-08 Register All
 **Statement:** Register All moves queued courses into the registered list, except courses whose code is
@@ -289,7 +296,7 @@ already registered; those stay in the queue.
 ### BR-09 Row highlighting
 **Statement:** A row is highlighted as:
 - *missing* when any critical field is empty
-- *converted* when a converted level or credit is set
+- *converted* when any converted field is set
 
 **Acceptance criteria:**
 - The highlight updates immediately after an inline edit.
@@ -301,11 +308,28 @@ already registered; those stay in the queue.
 - Changing a table row's type from X to I changes its category to Industrial.
 
 ### BR-11 Converted values
-**Statement:** Converted level and credit are stored, editable and highlighted, but not used in any
-calculation (GPA, credits, statistics).
+**Statement:** Every calculation, query and grouping uses a course's effective values: converted type,
+level and credit replace the originals when set. The stored course keeps its original values.
 
 **Acceptance criteria:**
-- Setting converted credit to 6 on a 3-credit course does not change any total.
+- A course with converted type I is counted under I – Industrial in the category breakdowns.
+- A course with converted level 6 is counted under level 6.
+- A converted credit is used for GPA weighting and the credit breakdowns.
+- Each converted value applies on its own; a blank one leaves the original in use.
+- The GPA flag is not changed by a converted level (BR-02).
+- The downloaded file still contains the original and the converted values.
+
+### BR-12 Virtual credits
+**Statement:** When the converted credit is lower than the original credit, the difference is a
+*virtual credit*. Virtual credits count towards total credits but not towards the GPA.
+
+**Acceptance criteria:**
+- 3 credits converted to 2 gives 1 virtual credit; completed credits still include all 3.
+- A converted credit equal to or higher than the original gives no virtual credit.
+- Virtual credits are included in: the credit progress bar, completed and ongoing credits, the status
+  summary and the queue's total credits.
+- Virtual credits are not included in: the GPA, GPA-included credits, or the category and level
+  credit breakdowns.
 
 ---
 
@@ -361,7 +385,7 @@ calculation (GPA, credits, statistics).
 **Statement:** The form shows every DM-01 field.
 
 **Acceptance criteria:**
-- Converted level and credit sit behind a "Show Hidden Fields" toggle.
+- The converted fields sit behind a "Show Hidden Fields" toggle.
 - The toggle's label and `aria-expanded` reflect its state.
 
 #### FR-ADD-02 Required fields
@@ -374,6 +398,9 @@ calculation (GPA, credits, statistics).
 **Acceptance criteria:**
 - A field the user has edited is never overwritten.
 - Auto-filled fields keep updating as the code changes.
+- Typing a converted course code fills the converted name, type, level and credit from the predefined
+  list, or from the code (BR-01) when the course isn't in the list. Original fields are not touched.
+- A converted value auto-filled from an earlier code is cleared when the new code doesn't give one.
 
 #### FR-AC-01 Code autocomplete
 **Acceptance criteria:**
@@ -412,7 +439,8 @@ calculation (GPA, credits, statistics).
 #### FR-QUE-02 Live queue statistics
 **Acceptance criteria:**
 - Chips: total courses, total credits, number compulsory, number elective.
-- Breakdowns of courses and credits by category, by level and by course type.
+- Breakdowns of courses and credits by category, by level and by course type, using effective values (BR-11).
+- Total credits include virtual credits (BR-12).
 - A message is shown when the queue is empty.
 
 #### FR-QUE-03 Register All to Main
@@ -447,12 +475,16 @@ calculation (GPA, credits, statistics).
 
 **Acceptance criteria:**
 - The text reads "C completed + O ongoing = T / target (R remaining)".
+- Credits include virtual credits (BR-12); when there are any, the text ends with ", incl. V virtual".
 - A blank target, or one ≤ 0, uses 125.
 - The segments never exceed 100%.
 
 #### FR-STAT-03 Summary cards
 **Acceptance criteria:**
-- Cards: total courses, completed, ongoing, dropped, completed credits, ongoing credits, GPA-included credits.
+- Cards: total courses, completed, ongoing, dropped, completed credits, ongoing credits, GPA-included credits,
+  virtual credits.
+- The virtual credits card shows the virtual credits of completed and ongoing courses, also when 0,
+  and explains them on hover.
 
 #### FR-STAT-04 Real and Overall GPA
 **Acceptance criteria:**
@@ -476,6 +508,9 @@ calculation (GPA, credits, statistics).
 | FR-STAT-14 | Property inventory        | Property, Used in (n / total), Unique   | see criteria below    |
 
 **Acceptance criteria:**
+- FR-STAT-05 to FR-STAT-11 and FR-STAT-13 use effective values (BR-11); FR-STAT-12 and FR-STAT-14 check the stored values.
+- Converted courses are marked 🔄 in course lists, and their labels name the converted course.
+- **Credits columns (FR-STAT-06, FR-STAT-13):** show "2 (+1 virtual)" when a course has virtual credits.
 - **Category column (FR-STAT-07):** shows the code badge and the category name.
 - **FR-STAT-12:**
   - Lists only courses with an empty level, type, credit, semester, duration, category, year-taken, course-code, grade or status.
@@ -537,17 +572,14 @@ Every bug fix comes with a test that fails without the fix.
 
 - Backend, accounts, sync between devices.
 - Persistence beyond the downloaded file.
-- Using converted values in calculations (see OQ-01).
 
 ---
 
 ## 9. Open questions
 
-### OQ-01 Converted values
-**Question:** How should converted level and credit affect GPA, credits and statistics after a syllabus
-change? This is planned for a future feature.
-
-**Current behaviour:** BR-11 (stored and highlighted only).
+### OQ-01 Converted values (resolved)
+**Decision (2026-12-09):** converted type, level and credit replace the originals in every calculation
+(BR-11); a lower converted credit leaves virtual credits (BR-12).
 
 ### OQ-02 Course-list GPA flags
 **Question:** Some predefined courses' GPA flags differ from BR-01 (e.g. level-4 courses marked Yes,
@@ -576,6 +608,7 @@ EEW5611 at level 5 marked No).
 | Download updated JSON                      | FR-REG-04                    |
 | Course attributes list                     | DM-01                        |
 | Hidden converted level / credit, highlight | DM-01, BR-09, BR-11          |
+| Converted values used, virtual credits     | BR-11, BR-12, FR-STAT-02/03  |
 | All attributes in add form                 | FR-ADD-01                    |
 | Auto-extract from code; level 5–6 in GPA   | BR-01, BR-02, FR-ADD-03      |
 | Delete course from both tables             | FR-REG-03, FR-QUE-01         |

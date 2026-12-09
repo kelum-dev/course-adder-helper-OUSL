@@ -63,6 +63,7 @@ Course Adder Helper/
 │   │   ├── config.js          Course schema, type codes, grade points, constants
 │   │   ├── course.js          Normalisation, code parsing, validation helpers
 │   │   ├── gpa.js             GPA calculation and exclusion rules
+│   │   ├── conversion.js      Converted courses: effective values, virtual credits
 │   │   └── store.js           Application state + change notifications
 │   ├── services/
 │   │   └── file-io.js         Reading uploads, fetching JSON, downloading files
@@ -79,7 +80,7 @@ Course Adder Helper/
 │   │   └── stats-view.js      Statistics tab
 │   └── utils/
 │       ├── dom.js             $, escHtml, cell
-│       └── collections.js     groupBy, sumCredits, percent, naturalCompare, uniqueSorted
+│       └── collections.js     groupBy, sumCredits, sumTotalCredits, percent, naturalCompare, uniqueSorted
 └── test/
     ├── unit/                  Logic tests (Node's built-in test runner)
     ├── e2e/                   Browser tests over the Chrome DevTools Protocol
@@ -207,8 +208,11 @@ from other spellings, add those to `KEY_ALIASES`.
 | `year-taken` | number | e.g. 2024 |
 | `is-gpa-included` | string | `Yes`, `No` |
 | `course-type` | string | `Compulsory`, `Elective` |
-| `converted-level` | string | optional (hidden) |
-| `converted-credit` | string | optional (hidden) |
+| `converted-course-code` | string | optional (hidden); the new course this one maps to, upper case |
+| `converted-name` | string | optional (hidden) |
+| `converted-type` | string | optional (hidden); type code, a name like `Industrial` is converted to `I` |
+| `converted-level` | number | optional (hidden), 3–6 |
+| `converted-credit` | number | optional (hidden), 1–6 |
 
 Empty values are stored as `''`. Extra keys in an uploaded file are
 kept and written back on download.
@@ -276,7 +280,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - **Table:** every visible field can be edited in place. Changing the type code also updates the category.
 - **Row highlighting:**
   - orange (`hl-missing`): one of `course-code`, `name`, `level`, `credit` or `status` is empty (`CRITICAL_FIELDS`)
-  - green (`hl-converted`): a converted level or credit is set
+  - green (`hl-converted`): any converted field is set
 - **Header badges:** course count, number of courses missing critical fields, number converted.
 - **Row actions:** ✏️ opens the edit modal; 🗑 deletes after a confirmation.
 - **Download:** saves `registered-courses-YYYY-MM-DD.json`. It warns you if the queue still has courses that aren't registered yet.
@@ -287,7 +291,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - Suggestions appear when you type in *Course Code* (any substring) or *Course Name* (2+ characters). Use ↑/↓ to move, Enter to pick and Esc to close; clicking also works. Picking a suggestion fills the form from the predefined course.
 - Typing a code that matches the code rule fills in type, category, level, credit and GPA inclusion. A field you have edited yourself is never overwritten; auto-filled fields keep updating while you type.
 - Choosing a type fills in the category.
-- *Show Hidden Fields* reveals converted level and converted credit.
+- *Show Hidden Fields* reveals the converted fields. Typing a *Converted Course Code* fills the converted name, type, level and credit from the predefined list, or from the code rule when the course isn't in the list. The original fields are not touched, and values you chose yourself are kept.
 - **On submit:**
   1. Course code and name are required.
   2. A code already in the registered list or the queue is rejected.
@@ -308,12 +312,14 @@ at once. **Cancel**, ✕, Esc or clicking the backdrop closes it without saving.
 ### 6.4 Statistics tab (`stats-view.js`)
 
 Calculated from the **registered** courses only (the queue is excluded),
-and refreshed whenever they change.
+and refreshed whenever they change. Calculations use effective values
+(converted values applied, see 7.1); the missing-properties report and the
+property inventory check the stored values.
 
 | Section | Contents |
 |---|---|
 | Credit progress | Completed and ongoing credits against a target (default 125; a value ≤ 0 or an empty field falls back to the default) |
-| Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits |
+| Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits; virtual credits |
 | GPA | Real GPA, Overall GPA, the formula, and a list of courses excluded from GPA with the reason |
 | Status | Courses and credits per status |
 | Ongoing courses | Details of each ongoing course |
@@ -356,8 +362,28 @@ If no course qualifies, the GPA shows as `–`.
 **Where `is-gpa-included` comes from:** the uploaded file; the predefined
 list when you pick a suggestion; the code rule (level ≥ 5) when you type a
 code; or a manual edit. The flag is **not** recalculated when the level
-changes later. `converted-level` and `converted-credit` are not used in the
-GPA calculation.
+changes later, and a converted level doesn't change it either.
+
+### 7.1 Converted courses (`js/core/conversion.js`)
+
+After a syllabus change an old course can be mapped to a new one.
+`effectiveCourse(course)` returns a copy in which `converted-type`,
+`converted-level` and `converted-credit` replace `type` (and `category`),
+`level` and `credit` when set. Every calculation, query and grouping uses
+these effective courses; the stored course is unchanged and downloads keep
+both values.
+
+**Virtual credits:** when the converted credit is lower than the original,
+the difference is the course's `virtual-credit`.
+
+| Used in | Credit used |
+|---|---|
+| GPA (Real and Overall), GPA-included credits | converted credit |
+| Category and level credit breakdowns | converted credit |
+| Progress bar, completed and ongoing credits, status summary, queue total | converted + virtual (`sumTotalCredits`) |
+
+Example: a 3-credit course converted to 2 credits adds 3 to completed
+credits, 2 to the GPA weighting, and shows 1 on the *Virtual Credits* card.
 
 ---
 
@@ -387,9 +413,10 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 |---|---|
 | `course.test.js` | key aliases, number conversion, option case, grade cleanup, type/category fixes, code rule, validation helpers |
 | `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall |
+| `conversion.test.js` | effective values, virtual credits, totals and GPA with converted credits |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
-| `utils.test.js` | `groupBy`, `sumCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
+| `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
 | `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code |
 
 The test *"values agree with the course-code rule"* is marked **todo**. It
@@ -431,5 +458,5 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 - **No persistence:** data is lost on reload unless you download it.
 - **GPA flag vs. level rule:** 15 level-4 courses in `courses-db.json` are marked `is-gpa-included: Yes`, and `EEW5611` (level 5) is marked `No`. That contradicts the "levels 5–6 count" rule used for typed codes. Which one is correct still needs to be decided.
 - **The GPA flag doesn't follow the level:** editing a course's level doesn't update `is-gpa-included`.
-- **Converted level and credit** are stored and highlighted but not used in statistics or GPA.
+- **Converted courses don't affect duplicate checks:** adding a course whose code is another course's converted code isn't rejected.
 - Only the `Drop` status is excluded from GPA. An `Ongoing` course that has a grade would count.

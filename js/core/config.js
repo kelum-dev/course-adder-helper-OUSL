@@ -30,6 +30,8 @@ export const GRADE_POINTS = Object.freeze({
 
 export const GRADES = Object.keys(GRADE_POINTS);
 
+const TYPE_OPTIONS = Object.entries(TYPE_CODES).map(([value, name]) => ({ value, label: `${value} – ${name}` }));
+
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /**
@@ -45,8 +47,7 @@ export const COURSE_FIELDS = [
   { key: 'course-code',      label: 'Course Code',      control: 'text', placeholder: 'e.g. EEX3345', required: true },
   { key: 'name',             label: 'Course Name',      control: 'text', placeholder: 'e.g. Data Science', required: true },
   { key: 'level',            label: 'Level',            control: 'select', options: range(3, 6), numeric: true },
-  { key: 'type',             label: 'Type',             control: 'select',
-    options: Object.entries(TYPE_CODES).map(([value, name]) => ({ value, label: `${value} – ${name}` })) },
+  { key: 'type',             label: 'Type',             control: 'select', options: TYPE_OPTIONS },
   { key: 'category',         label: 'Category',         control: 'select', options: Object.values(TYPE_CODES) },
   { key: 'credit',           label: 'Credit',           control: 'select', options: range(1, 6), numeric: true },
   { key: 'semester',         label: 'Semester',         control: 'select', options: range(1, 8), numeric: true },
@@ -56,9 +57,17 @@ export const COURSE_FIELDS = [
   { key: 'year-taken',       label: 'Year Taken',       control: 'number', placeholder: 'e.g. 2024', numeric: true },
   { key: 'is-gpa-included',  label: 'GPA Included',     control: 'select', options: ['Yes', 'No'] },
   { key: 'course-type',      label: 'Course Type',      control: 'select', options: ['Compulsory', 'Elective'] },
-  { key: 'converted-level',  label: 'Converted Level',  control: 'text', placeholder: 'Optional', hidden: true },
-  { key: 'converted-credit', label: 'Converted Credit', control: 'text', placeholder: 'Optional', hidden: true },
+  // Syllabus conversion: the new course this one maps to. Converted type, level
+  // and credit replace the originals in every calculation (see conversion.js).
+  { key: 'converted-course-code', label: 'Converted Course Code', control: 'text', placeholder: 'Optional, e.g. EEX5373', hidden: true },
+  { key: 'converted-name',        label: 'Converted Course Name', control: 'text', placeholder: 'Optional', hidden: true },
+  { key: 'converted-type',        label: 'Converted Type',        control: 'select', options: TYPE_OPTIONS, hidden: true },
+  { key: 'converted-level',       label: 'Converted Level',       control: 'select', options: range(3, 6), numeric: true, hidden: true },
+  { key: 'converted-credit',      label: 'Converted Credit',      control: 'select', options: range(1, 6), numeric: true, hidden: true },
 ];
+
+/** Fields that describe a conversion; any of them set marks the course as converted. */
+export const CONVERTED_FIELDS = COURSE_FIELDS.map(f => f.key).filter(k => k.startsWith('converted-'));
 
 export const FIELD_BY_KEY = Object.fromEntries(COURSE_FIELDS.map(f => [f.key, f]));
 
@@ -90,4 +99,9 @@ export const KEY_ALIASES = Object.freeze({
   coursetype: 'course-type',
   convertedlevel: 'converted-level',
   convertedcredit: 'converted-credit',
+  convertedtype: 'converted-type',
+  convertedcode: 'converted-course-code',
+  convertedcoursecode: 'converted-course-code',
+  convertedname: 'converted-name',
+  convertedcoursename: 'converted-name',
 });

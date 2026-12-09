@@ -21,7 +21,7 @@
 
   --clr-hl-miss:    #fff3cd;   /* row with missing critical values */
   --clr-hl-miss-b:  #ffc107;
-  --clr-hl-conv:    #d4edda;   /* row with converted level/credit */
+  --clr-hl-conv:    #d4edda;   /* row with converted values */
   --clr-hl-conv-b:  #28a745;
 
   --radius:    10px;

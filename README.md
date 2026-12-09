@@ -100,6 +100,7 @@ are swapped are corrected on upload.
   "category": "Engineering", "credit": 3, "semester": 1, "status": "Completed",
   "duration": "1 Semester", "grade": "A", "year-taken": 2024,
   "is-gpa-included": "No", "course-type": "Compulsory",
+  "converted-course-code": "", "converted-name": "", "converted-type": "",
   "converted-level": "", "converted-credit": ""
 }
 ```
