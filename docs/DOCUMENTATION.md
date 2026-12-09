@@ -426,7 +426,7 @@ code implies, for someone to review. It does not fail the run.
 ### 9.2 Browser tests (`test/e2e/`)
 
 - `harness.js` serves the project over a local `node:http` server, launches headless Chromium, and drives it over the Chrome DevTools Protocol (built-in `WebSocket`). `confirm()` and downloads are stubbed so the tests can control and inspect them.
-- `app.test.js` covers the initial state, uploading, table editing, download, the add form and autocomplete, the queue, the edit modal, statistics and untrusted file content.
+- `app.test.js` covers the initial state, uploading, table editing, download, the add form and autocomplete, the queue, the edit modal, statistics, converted courses and virtual credits, and untrusted file content.
 - The browser is found from `CHROME_PATH`, or from `chromium-browser`, `chromium` or `google-chrome` on the PATH. If none is found, the browser tests are **skipped**.
 
 ### 9.3 Fixture

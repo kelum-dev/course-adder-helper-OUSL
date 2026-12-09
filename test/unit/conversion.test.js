@@ -51,6 +51,26 @@ describe('effectiveCourse', () => {
     assert.deepEqual([e.type, e.category], ['Q', 'Engineering']);
   });
 
+  test('numeric strings are accepted and a blank converted type is ignored', () => {
+    const e = effectiveCourse({ ...base, 'converted-level': ' 6 ', 'converted-credit': '2', 'converted-type': '  ' });
+    assert.deepEqual([e.level, e.credit, e.type, e.category, e['virtual-credit']], [6, 2, 'X', 'Engineering', 1]);
+  });
+
+  test('non-numeric converted level or credit is ignored', () => {
+    const e = effectiveCourse({ ...base, 'converted-level': 'six', 'converted-credit': 'two' });
+    assert.deepEqual([e.level, e.credit, e['virtual-credit']], [4, 3, 0]);
+  });
+
+  test('a converted level does not change the GPA flag (BR-02)', () => {
+    const e = effectiveCourse({ ...base, 'is-gpa-included': 'No', 'converted-level': 6 });
+    assert.equal(e['is-gpa-included'], 'No');
+  });
+
+  test('code, name, status and grade are kept from the original course', () => {
+    const e = effectiveCourse({ ...base, 'converted-course-code': 'EEI6273', 'converted-name': 'New' });
+    assert.deepEqual([e['course-code'], e.name, e.status, e.grade], ['EEX4373', 'Data Science', 'Completed', 'A']);
+  });
+
   test('does not modify the stored course', () => {
     const stored = { ...base, 'converted-credit': 2 };
     effectiveCourse(stored);
@@ -75,5 +95,11 @@ describe('converted credits in totals and GPA', () => {
   test('the GPA is weighted by the converted credit, not the virtual credit', () => {
     // (4.0 × 2 + 2.0 × 3) / 5 = 2.8
     assert.equal(calculateGPA(courses), 2.8);
+  });
+
+  test('a converted credit of 0 leaves the course out of the GPA but keeps its credits as virtual', () => {
+    const [e] = [{ ...base, 'converted-credit': 0 }].map(effectiveCourse);
+    assert.equal(calculateGPA([e]), null);
+    assert.equal(sumTotalCredits([e]), 3);
   });
 });

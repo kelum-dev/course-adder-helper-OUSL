@@ -5,7 +5,7 @@
 import { TYPE_CODES } from '../core/config.js';
 import { effectiveCourse } from '../core/conversion.js';
 import * as store from '../core/store.js';
-import { groupBy, naturalCompare, sumTotalCredits } from '../utils/collections.js';
+import { groupBy, naturalCompare, sumCredits, sumTotalCredits } from '../utils/collections.js';
 import { $, escHtml } from '../utils/dom.js';
 import { createCourseTable } from './course-table.js';
 import { openEditModal } from './edit-modal.js';
@@ -14,10 +14,10 @@ import { showToast } from './toast.js';
 const chip = (value, label, cls = '') =>
   `<div class="q-chip ${cls}"><div class="q-val">${value}</div><div class="q-lbl">${label}</div></div>`;
 
-/** A small "key | courses | credits" table. */
+/** A small "key | courses | credits" table. Credits are converted credits, without virtual ones (BR-12). */
 function breakdown(title, heading, groups, formatKey) {
   const rows = [...groups].map(([key, list]) =>
-    `<tr><td>${formatKey(key)}</td><td>${list.length}</td><td>${sumTotalCredits(list)}</td></tr>`).join('');
+    `<tr><td>${formatKey(key)}</td><td>${list.length}</td><td>${sumCredits(list)}</td></tr>`).join('');
   return `
     <div class="q-breakdown">
       <div class="q-breakdown-title">${title}</div>
