@@ -5,6 +5,7 @@
  */
 import { TABLE_FIELDS, TYPE_CODES } from '../core/config.js';
 import { courseLabel, hasConversion, isMissingCritical } from '../core/course.js';
+import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
 import { viewIndices } from '../core/table-view.js';
 import { escHtml } from '../utils/dom.js';
@@ -103,7 +104,11 @@ export function createCourseTable({ source, table, emptyText, onEdit, view = nul
       store.updateField(source, index, 'category', categoryName);
       row.querySelector('[data-key="category"]').value = categoryName;
     }
-    applyHighlight(row, store.getCourse(source, index));
+    const course = store.getCourse(source, index);
+    applyHighlight(row, course);
+    if (['is-gpa-included', 'level'].includes(control.dataset.key) && isLevel3MarkedForGpa(course)) {
+      showToast(`${LEVEL3_GPA_WARNING}: ${courseLabel(course)} will not count towards it`, 'warn');
+    }
   });
 
   // Row actions.

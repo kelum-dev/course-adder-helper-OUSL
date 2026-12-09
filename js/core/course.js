@@ -107,7 +107,7 @@ export function normalizeCourse(raw) {
 /**
  * Derive attributes from a course code, e.g. EEX3345:
  *   index 2 → type (X), index 3 → level (3), index 4 → credit (3).
- * Level 5 and 6 courses are included in the GPA.
+ * The GPA flag also depends on the course type, see suggestGpaIncluded().
  */
 export function deriveFromCode(code) {
   const c = String(code ?? '').trim().toUpperCase();
@@ -121,10 +121,25 @@ export function deriveFromCode(code) {
   }
   if (level >= 3 && level <= 6) {
     derived.level = level;
-    derived['is-gpa-included'] = level >= 5 ? 'Yes' : 'No';
   }
   if (credit >= 1 && credit <= 6) derived.credit = credit;
   return derived;
+}
+
+/**
+ * Suggested "GPA Included" value for a new course. Only a default for the
+ * add form: the stored flag can override it for levels 4–6 (exceptions).
+ *   level 5 or 6           → Yes
+ *   level 4, Compulsory    → Yes; other level-4 courses → No
+ *   level 3                → No (never counted in the Real GPA)
+ * @returns {'Yes'|'No'|''} '' when the level is unknown
+ */
+export function suggestGpaIncluded(level, courseType) {
+  const n = Number(level);
+  if (isBlank(level) || !Number.isInteger(n) || n < 3 || n > 6) return '';
+  if (n >= 5) return 'Yes';
+  if (n === 4) return String(courseType ?? '').trim().toLowerCase() === 'compulsory' ? 'Yes' : 'No';
+  return 'No';
 }
 
 export const missingFields = (course, keys) => keys.filter(k => isBlank(course[k]));

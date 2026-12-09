@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { GRADE_POINTS } from '../../js/core/config.js';
-import { calculateGPA, formatGPA, gpaExclusionReason, isGradable } from '../../js/core/gpa.js';
+import {
+  calculateGPA, countsForRealGpa, formatGPA, gpaExclusionReason, isGradable, isLevel3MarkedForGpa,
+} from '../../js/core/gpa.js';
 
 describe('GRADE_POINTS', () => {
   test('matches the OUSL grade table', () => {
@@ -66,5 +68,44 @@ describe('formatGPA', () => {
     assert.equal(formatGPA(3.456), '3.46');
     assert.equal(formatGPA(4), '4.00');
     assert.equal(formatGPA(null), '–');
+  });
+});
+
+describe('countsForRealGpa (level 3 never counts)', () => {
+  test('a GPA-included course at levels 4–6 counts', () => {
+    for (const level of [4, 5, 6, '5']) assert.equal(countsForRealGpa({ level, 'is-gpa-included': 'Yes' }), true, String(level));
+  });
+  test('a level-3 course never counts, even when marked GPA Included', () => {
+    assert.equal(countsForRealGpa({ level: 3, 'is-gpa-included': 'Yes' }), false);
+    assert.equal(countsForRealGpa({ level: '3', 'is-gpa-included': 'Yes' }), false);
+  });
+  test('a course not marked GPA Included never counts', () => {
+    assert.equal(countsForRealGpa({ level: 6, 'is-gpa-included': 'No' }), false);
+    assert.equal(countsForRealGpa({ level: 6 }), false);
+  });
+  test('a GPA-included course with no level still counts (the flag decides)', () => {
+    assert.equal(countsForRealGpa({ level: '', 'is-gpa-included': 'Yes' }), true);
+  });
+  test('Real GPA of a mixed list leaves out level 3', () => {
+    const courses = [
+      { level: 3, 'is-gpa-included': 'Yes', grade: 'E', credit: 3 },
+      { level: 5, 'is-gpa-included': 'Yes', grade: 'A', credit: 3 },
+    ];
+    assert.equal(calculateGPA(courses.filter(countsForRealGpa)), 4);
+  });
+});
+
+describe('isLevel3MarkedForGpa (warning check)', () => {
+  test('true for a level-3 course marked GPA Included', () => {
+    assert.equal(isLevel3MarkedForGpa({ level: 3, 'is-gpa-included': 'Yes' }), true);
+  });
+  test('false when not marked, or at another level, or with no level', () => {
+    assert.equal(isLevel3MarkedForGpa({ level: 3, 'is-gpa-included': 'No' }), false);
+    assert.equal(isLevel3MarkedForGpa({ level: 4, 'is-gpa-included': 'Yes' }), false);
+    assert.equal(isLevel3MarkedForGpa({ level: '', 'is-gpa-included': 'Yes' }), false);
+  });
+  test('uses the converted level when set', () => {
+    assert.equal(isLevel3MarkedForGpa({ level: 3, 'converted-level': 4, 'is-gpa-included': 'Yes' }), false);
+    assert.equal(isLevel3MarkedForGpa({ level: 4, 'converted-level': 3, 'is-gpa-included': 'Yes' }), true);
   });
 });

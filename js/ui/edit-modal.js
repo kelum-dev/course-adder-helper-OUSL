@@ -1,6 +1,7 @@
 /** Modal for editing every field of a course, including the hidden ones. */
 import { COURSE_FIELDS } from '../core/config.js';
 import { courseLabel } from '../core/course.js';
+import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
 import { $ } from '../utils/dom.js';
 import { linkTypeToCategory, readFormValues, renderFormGroup } from './field-controls.js';
@@ -16,9 +17,14 @@ function close() {
 
 function save() {
   if (!target) return;
-  store.updateCourse(target.source, target.index, readFormValues(ID_PREFIX));
+  const { source, index } = target;
+  store.updateCourse(source, index, readFormValues(ID_PREFIX));
   close();
   showToast('Changes saved', 'success');
+  const course = store.getCourse(source, index);
+  if (isLevel3MarkedForGpa(course)) {
+    showToast(`${LEVEL3_GPA_WARNING}: ${courseLabel(course)} will not count towards it`, 'warn');
+  }
 }
 
 export function openEditModal(source, index) {
