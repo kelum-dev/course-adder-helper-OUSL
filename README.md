@@ -39,14 +39,17 @@ test/
   unit/         course rules, GPA, store, file reading, helpers, courses-db.json integrity
   e2e/
     harness.js  serves the app, launches the browser, drives it over DevTools
-    app.test.js upload, editing, add form, autocomplete, queue, edit modal,
-                statistics, download, HTML-injection scenarios
+    app.test.js upload, editing, search/filter/sort, GPA Included rules, add form,
+                autocomplete, queue, edit modal, statistics, download,
+                HTML-injection scenarios
   fixtures/     sample registered-courses file with hand-checked statistics
 ```
 
-The test "values agree with the course-code rule" is marked *todo*: it lists
-entries in `data/courses-db.json` whose credit or GPA flag differs from what
-the course code implies, for review rather than failing the run.
+Two tests are marked *todo*, for review rather than failing the run:
+"values agree with the course-code rule" lists entries in
+`data/courses-db.json` whose type, level or credit differs from what the
+course code implies, and "no level-3 course is marked GPA Included" reports
+LLJ3265 (level 3 courses never count in the Real GPA).
 
 ## Project structure
 
@@ -65,6 +68,7 @@ js/
     course.js              Normalising uploaded data, code parsing, validation
     gpa.js                 GPA calculation and exclusion rules
     conversion.js          Converted courses: effective values, virtual credits
+    table-view.js          Search, filter and sort of the registered table
     store.js               App state (registered, queue, predefined) + change events
   services/
     file-io.js             Reading uploads, fetching JSON, downloading files
@@ -72,6 +76,7 @@ js/
     field-controls.js      Builds inputs/selects from the schema
     course-table.js        Inline-editable table (registered + queue)
     registered-view.js     Upload zone, registered table, download
+    table-toolbar.js       Search box, filters, "Problems only" above the registered table
     add-form.js            Add-course form, auto-fill from code
     autocomplete.js        Suggestion dropdown with keyboard support
     queue-view.js          Queue table, live queue statistics, register/clear

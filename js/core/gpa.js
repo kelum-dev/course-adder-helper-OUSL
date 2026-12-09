@@ -2,6 +2,28 @@
  * GPA calculation:  GPA = Σ(GPVᵢ × CRᵢ) / Σ(CRᵢ)
  */
 import { GRADE_POINTS } from './config.js';
+import { effectiveCourse } from './conversion.js';
+
+/** Courses at this level never count towards the Real GPA, whatever their flag says. */
+export const NO_REAL_GPA_LEVEL = 3;
+
+/**
+ * Whether an (effective) course belongs in the Real GPA: flagged
+ * "GPA Included" and not a level-3 course.
+ */
+export const countsForRealGpa = course =>
+  course['is-gpa-included'] === 'Yes' && Number(course.level) !== NO_REAL_GPA_LEVEL;
+
+/**
+ * A stored course flagged "GPA Included" whose level (the converted level when
+ * set) is 3: the flag has no effect, so the user is warned.
+ */
+export function isLevel3MarkedForGpa(course) {
+  const effective = effectiveCourse(course);
+  return effective['is-gpa-included'] === 'Yes' && Number(effective.level) === NO_REAL_GPA_LEVEL;
+}
+
+export const LEVEL3_GPA_WARNING = 'Level 3 courses are never included in the Real GPA';
 
 const hasGrade = c => Object.hasOwn(GRADE_POINTS, c.grade ?? '');
 const hasCredit = c => Number(c.credit) > 0;

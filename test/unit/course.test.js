@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   coerceFieldValue, courseLabel, deriveFromCode, hasConversion, isBlank,
-  isMissingCritical, missingFields, normalizeCourse, normalizeKey, sameCode,
+  isMissingCritical, missingFields, normalizeCourse, normalizeKey, sameCode, suggestGpaIncluded,
 } from '../../js/core/course.js';
 
 describe('isBlank', () => {
@@ -144,15 +144,11 @@ describe('normalizeCourse', () => {
 });
 
 describe('deriveFromCode', () => {
-  test('EEX3345 → type X, level 3, credit 3, not GPA', () => {
-    assert.deepEqual(deriveFromCode('EEX3345'), {
-      type: 'X', category: 'Engineering', level: 3, 'is-gpa-included': 'No', credit: 3,
-    });
+  test('EEX3345 → type X, level 3, credit 3', () => {
+    assert.deepEqual(deriveFromCode('EEX3345'), { type: 'X', category: 'Engineering', level: 3, credit: 3 });
   });
-  test('level 5 and 6 are GPA-included', () => {
-    assert.equal(deriveFromCode('EEI5466')['is-gpa-included'], 'Yes');
-    assert.equal(deriveFromCode('EEI6366')['is-gpa-included'], 'Yes');
-    assert.equal(deriveFromCode('EEI4346')['is-gpa-included'], 'No');
+  test('does not set the GPA flag (it also needs the course type, see suggestGpaIncluded)', () => {
+    assert.equal('is-gpa-included' in deriveFromCode('EEI5466'), false);
   });
   test('is case-insensitive and trims', () => {
     assert.equal(deriveFromCode('  eew5611 ').type, 'W');
@@ -200,5 +196,27 @@ describe('validation helpers', () => {
     assert.equal(sameCode('eex3345 ', 'EEX3345'), true);
     assert.equal(sameCode('', ''), false);
     assert.equal(sameCode(undefined, undefined), false);
+  });
+});
+
+describe('suggestGpaIncluded (automatic GPA Included selection)', () => {
+  test('levels 5 and 6 are included, whatever the course type', () => {
+    for (const level of [5, 6, '5', ' 6 ']) {
+      for (const type of ['Compulsory', 'Elective', '']) assert.equal(suggestGpaIncluded(level, type), 'Yes', `${level} ${type}`);
+    }
+  });
+  test('level 4 is included only when compulsory', () => {
+    assert.equal(suggestGpaIncluded(4, 'Compulsory'), 'Yes');
+    assert.equal(suggestGpaIncluded('4', 'compulsory '), 'Yes');
+    assert.equal(suggestGpaIncluded(4, 'Elective'), 'No');
+    assert.equal(suggestGpaIncluded(4, ''), 'No');
+    assert.equal(suggestGpaIncluded(4, undefined), 'No');
+  });
+  test('level 3 is never included', () => {
+    assert.equal(suggestGpaIncluded(3, 'Compulsory'), 'No');
+    assert.equal(suggestGpaIncluded(3, 'Elective'), 'No');
+  });
+  test('an unknown or out-of-range level gives no suggestion', () => {
+    for (const level of ['', null, undefined, 'x', 2, 7, 4.5]) assert.equal(suggestGpaIncluded(level, 'Compulsory'), '', String(level));
   });
 });

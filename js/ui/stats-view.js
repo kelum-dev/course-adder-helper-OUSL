@@ -11,7 +11,9 @@ import {
 } from '../core/config.js';
 import { effectiveCourse, virtualCredit } from '../core/conversion.js';
 import { courseLabel, hasConversion, isBlank, missingFields } from '../core/course.js';
-import { calculateGPA, formatGPA, gpaExclusionReason } from '../core/gpa.js';
+import {
+  LEVEL3_GPA_WARNING, calculateGPA, countsForRealGpa, formatGPA, gpaExclusionReason,
+} from '../core/gpa.js';
 import * as store from '../core/store.js';
 import {
   groupBy, naturalCompare, percent, sumCredits, sumTotalCredits, sumVirtualCredits, uniqueSorted,
@@ -98,7 +100,8 @@ function renderSummary(courses) {
     ['Dropped', byStatus(courses, 'Drop').length, 'danger'],
     ['Completed Credits', sumTotalCredits(completed), 'success'],
     ['Ongoing Credits', sumTotalCredits(ongoing), 'warn'],
-    ['GPA-Included Credits', sumCredits(courses.filter(c => c['is-gpa-included'] === 'Yes')), ''],
+    ['GPA-Included Credits', sumCredits(courses.filter(countsForRealGpa)), '',
+      'Credits of courses counted in the Real GPA (GPA Included, not level 3)'],
     ['Virtual Credits', sumVirtualCredits([...completed, ...ongoing]), 'virtual',
       'Original credits not covered by a converted course: counted in the total credits, not in the GPA'],
   ];
@@ -110,7 +113,7 @@ function renderSummary(courses) {
 }
 
 function renderGPA(courses) {
-  const realGPA = calculateGPA(courses.filter(c => c['is-gpa-included'] === 'Yes'));
+  const realGPA = calculateGPA(courses.filter(countsForRealGpa));
   const overallGPA = calculateGPA(courses);
   const gradePoints = Object.entries(GRADE_POINTS).map(([g, p]) => `${g}=${p.toFixed(1)}`).join(', ');
 
@@ -130,9 +133,16 @@ function renderGPA(courses) {
   const excluded = courses
     .map(c => ({ course: c, reason: gpaExclusionReason(c) }))
     .filter(x => x.reason);
-  $('gpaExcluded').innerHTML = excluded.length === 0 ? '' : `
+  // Flagged "GPA Included" but level 3: left out of the Real GPA (and its credits).
+  const level3 = courses.filter(c => c['is-gpa-included'] === 'Yes' && !countsForRealGpa(c));
+
+  $('gpaExcluded').innerHTML = (excluded.length === 0 ? '' : `
     <h3>⚠️ Excluded from GPA (${excluded.length})</h3>
-    <ul>${excluded.map(x => `<li>${escHtml(fullLabel(x.course))} – ${escHtml(x.reason)}</li>`).join('')}</ul>`;
+    <ul>${excluded.map(x => `<li>${escHtml(fullLabel(x.course))} – ${escHtml(x.reason)}</li>`).join('')}</ul>`)
+    + (level3.length === 0 ? '' : `
+    <h3 id="gpaLevel3">⚠️ Not counted in the Real GPA (${level3.length})</h3>
+    <p class="text-muted">${escHtml(LEVEL3_GPA_WARNING)}, even when marked GPA Included.</p>
+    <ul>${level3.map(c => `<li>${escHtml(fullLabel(c))} – level 3, marked GPA Included</li>`).join('')}</ul>`);
 }
 
 /** "4 → 6" when a converted value is set, otherwise "–". */

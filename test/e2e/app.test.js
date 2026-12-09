@@ -483,6 +483,165 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     });
   });
 
+  /* ─────────────────────────── GPA Included rules ─────────────────────────── */
+
+  describe('GPA Included rules (level 3 never in the Real GPA)', () => {
+    const WARN = /Level 3 courses are never included in the Real GPA/;
+    const warnings = t => t.toasts().filter(x => x.type === 'warn').map(x => x.text);
+
+    test('the add form suggests GPA Included from the level and course type', async () => {
+      const s = await page.run(t => {
+        t.tab('add');
+        const gpa = () => t.$('add-is-gpa-included').value;
+        const out = {};
+        t.type('add-course-code', 'EEX4399'); // not in the course list: level 4, no course type yet
+        out.level4 = gpa();
+        t.select('add-course-type', 'Compulsory');
+        out.compulsory = gpa();
+        t.select('add-course-type', 'Elective');
+        out.elective = gpa();
+        t.type('add-course-code', 'EEX5399');
+        out.level5Elective = gpa();
+        t.type('add-course-code', 'EEX3399');
+        t.select('add-course-type', 'Compulsory');
+        out.level3Compulsory = gpa();
+        t.select('add-level', '4');
+        out.levelChangedTo4 = gpa();
+        return out;
+      });
+      assert.deepEqual(s, {
+        level4: 'No', compulsory: 'Yes', elective: 'No', level5Elective: 'Yes', level3Compulsory: 'No', levelChangedTo4: 'Yes',
+      });
+    });
+
+    test("the user's own GPA choice is an exception the rule does not overwrite", async () => {
+      const s = await page.run(t => {
+        t.tab('add');
+        t.type('add-course-code', 'EEX4399');
+        t.select('add-course-type', 'Compulsory');
+        t.select('add-is-gpa-included', 'No'); // exception
+        t.select('add-course-type', 'Elective');
+        t.select('add-course-type', 'Compulsory');
+        return t.$('add-is-gpa-included').value;
+      });
+      assert.equal(s, 'No');
+    });
+
+    test('a course from the course list keeps its own flag (exceptions)', async () => {
+      const s = await page.run(t => {
+        t.tab('add');
+        t.type('add-course-code', 'EEX4373'); // level 4 elective, marked Yes in the course list
+        t.$('dropCode').children[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        return [t.$('add-course-type').value, t.$('add-is-gpa-included').value];
+      });
+      assert.deepEqual(s, ['Elective', 'Yes']);
+    });
+
+    test('choosing Yes for a level-3 course in the add form warns once, and the course can still be added', async () => {
+      const s = await page.run(async t => {
+        t.tab('add');
+        t.type('add-course-code', 'EEX3399');
+        t.type('add-name', 'Level three');
+        const before = t.toasts().length;
+        t.select('add-is-gpa-included', 'Yes');
+        t.select('add-semester', '1'); // still conflicting: no second warning
+        const afterChoice = t.toasts().slice(before).map(x => x.type + ':' + x.text);
+        __t.confirmAnswer = true;
+        t.$('addCourseForm').requestSubmit();
+        await t.sleep(30);
+        return { afterChoice, queued: t.dataRows('queueTable').length };
+      });
+      assert.equal(s.afterChoice.length, 1);
+      assert.match(s.afterChoice[0], /^warn:Level 3 courses are never included in the Real GPA/);
+      assert.equal(s.queued, 1);
+    });
+
+    test('picking a level-3 course marked Yes from the course list warns', async () => {
+      const s = await page.run(t => {
+        t.tab('add');
+        t.type('add-course-code', 'LLJ3265');
+        t.$('dropCode').children[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        return t.toasts().filter(x => x.type === 'warn').map(x => x.text);
+      });
+      assert.equal(s.length, 1);
+      assert.match(s[0], WARN);
+    });
+
+    test('marking a level-3 course GPA Included in the table warns, and the Real GPA ignores it', async () => {
+      const s = await page.run(async (t, data, warningsSrc) => {
+        await t.upload(data);
+        const warns = eval(warningsSrc);
+        const agm = t.dataRows('registeredTable')[0]; // AGM3263: level 3, B-, 2 credits
+        t.select(agm.querySelector('[data-key="is-gpa-included"]'), 'Yes');
+        const tableWarn = warns(t);
+        t.tab('stats');
+        const cards = Object.fromEntries([...t.$('summaryStats').children]
+          .map(c => [c.querySelector('.stat-lbl').textContent, c.querySelector('.stat-val').textContent]));
+        return {
+          tableWarn,
+          gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
+          gpaCredits: cards['GPA-Included Credits'],
+          note: t.$('gpaExcluded').textContent.replace(/\s+/g, ' '),
+          gpaIncRows: t.tableText('gpaIncTable').map(r => r.slice(0, 2)),
+        };
+      }, FIXTURE, warnings.toString());
+      assert.equal(s.tableWarn.length, 1);
+      assert.match(s.tableWarn[0], /AGM3263 Communication Skills will not count/);
+      assert.deepEqual(s.gpa, ['3.67', '3.60'], 'Real GPA unchanged; Overall GPA already counts every graded course');
+      assert.equal(s.gpaCredits, '22', 'level-3 credits are not GPA-included credits');
+      assert.match(s.note, /Not counted in the Real GPA \(1\)/);
+      assert.match(s.note, /AGM3263 Communication Skills – level 3, marked GPA Included/);
+      assert.deepEqual(s.gpaIncRows.find(r => r[0].endsWith('Yes')), ['✅ Yes', '7'], 'the GPA Included table shows the stored flags');
+    });
+
+    test('setting level 3 on a GPA-included course in the table also warns', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        const row = t.dataRows('registeredTable')[2]; // EEI4346: level 4, Yes
+        t.select(row.querySelector('[data-key=level]'), '3');
+        return t.toasts().filter(x => x.type === 'warn').map(x => x.text);
+      }, FIXTURE);
+      assert.equal(s.length, 1);
+      assert.match(s[0], /EEI4346/);
+    });
+
+    test('saving a level-3 GPA-included course in the edit modal warns', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        t.dataRows('registeredTable')[1].querySelector('[data-action=edit]').click(); // EEI3262: level 3
+        t.select('edit-is-gpa-included', 'Yes');
+        t.$('editForm').requestSubmit();
+        return t.toasts().map(x => x.type + ':' + x.text);
+      }, FIXTURE);
+      assert.ok(s.includes('success:Changes saved'));
+      assert.ok(s.some(x => /^warn:.*EEI3262/.test(x)), s.join(' | '));
+    });
+
+    test('uploading level-3 courses marked GPA Included warns with a count', async () => {
+      const s = await page.run(async (t, data) => {
+        const marked = data.map(c => (c.level === 3 ? { ...c, 'is-gpa-included': 'Yes' } : c));
+        await t.upload(marked);
+        t.tab('stats');
+        return {
+          warns: t.toasts().filter(x => x.type === 'warn').map(x => x.text),
+          gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
+        };
+      }, FIXTURE);
+      assert.equal(s.warns.length, 1);
+      assert.match(s.warns[0], /^2 level 3 course\(s\) are marked GPA Included/);
+      assert.deepEqual(s.gpa, ['3.67', '3.60']);
+    });
+
+    test('the fixture alone gives no level-3 warning or note', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        t.tab('stats');
+        return { warns: t.toasts().filter(x => x.type === 'warn').length, note: !!t.$('gpaLevel3') };
+      }, FIXTURE);
+      assert.deepEqual(s, { warns: 0, note: false });
+    });
+  });
+
   /* ─────────────────────────── Download ─────────────────────────── */
 
   describe('download', () => {

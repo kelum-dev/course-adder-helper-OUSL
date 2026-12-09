@@ -3,7 +3,8 @@
  * from the predefined course list and auto-fill from the course code.
  */
 import { COURSE_FIELDS } from '../core/config.js';
-import { deriveFromCode, isBlank, normalizeCourse } from '../core/course.js';
+import { deriveFromCode, isBlank, normalizeCourse, suggestGpaIncluded } from '../core/course.js';
+import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
 import { $, escHtml } from '../utils/dom.js';
 import { attachAutocomplete } from './autocomplete.js';
@@ -15,6 +16,9 @@ const AUTOCOMPLETE_KEYS = new Set(['course-code', 'name']);
 
 /** Fields filled automatically (from the code). They may be overwritten again until the user edits them. */
 const autoFilled = new Set();
+
+/** True while the form holds a level-3 course marked "GPA Included" (warned once per occurrence). */
+let level3Warned = false;
 
 const control = key => $(`${ID_PREFIX}${key}`);
 
@@ -33,10 +37,23 @@ function fillFromPredefined(course) {
   }
 }
 
+/** Suggest "GPA Included" from the level and course type, unless the user chose it. */
+function suggestGpaFlag() {
+  setField('is-gpa-included', suggestGpaIncluded(control('level').value, control('course-type').value), { onlyIfAuto: true });
+}
+
 function fillFromCode(code) {
   for (const [key, value] of Object.entries(deriveFromCode(code))) {
     setField(key, value, { onlyIfAuto: true });
   }
+  suggestGpaFlag();
+}
+
+/** Warn when the form's course becomes a level-3 course marked "GPA Included". */
+function checkLevel3Gpa() {
+  const conflict = isLevel3MarkedForGpa(normalizeCourse(readFormValues(ID_PREFIX)));
+  if (conflict && !level3Warned) showToast(`${LEVEL3_GPA_WARNING}: this course will not count towards it`, 'warn');
+  level3Warned = conflict;
 }
 
 /** Converted fields filled from the converted course code: original field → converted field. */
@@ -62,6 +79,7 @@ function setHiddenFieldsVisible(visible) {
 function clearForm() {
   $('addCourseForm').reset();
   autoFilled.clear();
+  level3Warned = false;
 }
 
 /** Validate and add the form's course to the queue. */
@@ -92,6 +110,12 @@ function submit() {
   showToast(`"${course.name}" added to queue`, 'success');
 }
 
+/** A predefined course keeps its own GPA flag (it may be an exception to the rule). */
+function selectPredefined(course) {
+  fillFromPredefined(course);
+  checkLevel3Gpa();
+}
+
 function initAutocomplete() {
   const predefined = store.getPredefined;
 
@@ -100,7 +124,7 @@ function initAutocomplete() {
     dropdown: $('dropCode'),
     search: q => (q ? predefined().filter(c => c['course-code'].includes(q.toUpperCase())) : []),
     renderItem: c => `<strong>${escHtml(c['course-code'])}</strong><span class="sub"> – ${escHtml(c.name)}</span>`,
-    onSelect: fillFromPredefined,
+    onSelect: selectPredefined,
   });
 
   attachAutocomplete({
@@ -108,7 +132,7 @@ function initAutocomplete() {
     dropdown: $('dropName'),
     search: q => (q.length >= 2 ? predefined().filter(c => String(c.name ?? '').toLowerCase().includes(q.toLowerCase())) : []),
     renderItem: c => `<strong>${escHtml(c.name)}</strong><span class="sub"> – ${escHtml(c['course-code'])}</span>`,
-    onSelect: fillFromPredefined,
+    onSelect: selectPredefined,
   });
 }
 
@@ -133,13 +157,18 @@ export function initAddForm() {
   $('addFields').addEventListener('input', e => {
     const key = e.target.id?.slice(ID_PREFIX.length);
     if (key !== 'course-code' && key !== 'converted-course-code') autoFilled.delete(key);
+    if (key === 'level' || key === 'course-type') suggestGpaFlag();
+    checkLevel3Gpa();
   });
 
   $('addCourseForm').addEventListener('submit', e => {
     e.preventDefault();
     submit();
   });
-  $('addCourseForm').addEventListener('reset', () => autoFilled.clear());
+  $('addCourseForm').addEventListener('reset', () => {
+    autoFilled.clear();
+    level3Warned = false;
+  });
 
   $('btnToggleHidden').addEventListener('click', () => {
     const hiddenNow = document.querySelector('#addFields [data-hidden-field]').hidden;

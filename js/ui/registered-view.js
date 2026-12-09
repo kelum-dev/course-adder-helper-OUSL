@@ -3,6 +3,7 @@
  * and the download of the updated list.
  */
 import { hasConversion, isMissingCritical } from '../core/course.js';
+import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
 import { emptyViewState } from '../core/table-view.js';
 import { downloadJson, readCoursesFile } from '../services/file-io.js';
@@ -28,6 +29,10 @@ async function handleFile(file) {
   toolbar?.reset(); // a new file starts with no search, filters or sort
   store.setRegistered(courses);
   showToast(`Loaded ${courses.length} courses from ${file.name}`, 'success');
+  const level3 = store.getCourses(store.SOURCES.REGISTERED).filter(isLevel3MarkedForGpa);
+  if (level3.length > 0) {
+    showToast(`${level3.length} level 3 course(s) are marked GPA Included. ${LEVEL3_GPA_WARNING}, so they will not count towards it`, 'warn');
+  }
 }
 
 function initUploadZone() {
