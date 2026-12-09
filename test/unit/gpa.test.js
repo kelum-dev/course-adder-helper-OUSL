@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { GRADE_POINTS } from '../../js/core/config.js';
 import {
   calculateGPA, countsForRealGpa, formatGPA, gpaExclusionReason, isGradable, isLevel3MarkedForGpa,
+  projectCourses, projectGPA, whatIfKey,
 } from '../../js/core/gpa.js';
 
 describe('GRADE_POINTS', () => {
@@ -107,5 +108,55 @@ describe('isLevel3MarkedForGpa (warning check)', () => {
   test('uses the converted level when set', () => {
     assert.equal(isLevel3MarkedForGpa({ level: 3, 'converted-level': 4, 'is-gpa-included': 'Yes' }), false);
     assert.equal(isLevel3MarkedForGpa({ level: 4, 'converted-level': 3, 'is-gpa-included': 'Yes' }), true);
+  });
+});
+
+describe('what-if projection', () => {
+  const done = { 'course-code': 'EEA5001', level: 5, credit: 3, status: 'Completed', grade: 'B', 'is-gpa-included': 'Yes' };
+  const real = { 'course-code': 'EEA6001', level: 6, credit: 3, status: 'Ongoing', grade: '', 'is-gpa-included': 'Yes' };
+  const notReal = { 'course-code': 'EEA5002', level: 5, credit: 6, status: 'Ongoing', grade: '', 'is-gpa-included': 'No' };
+  const dropped = { 'course-code': 'EEA5003', level: 5, credit: 3, status: 'Drop', grade: '', 'is-gpa-included': 'Yes' };
+  const courses = [done, real, notReal, dropped];
+
+  test('whatIfKey is the trimmed, upper-cased course code', () => {
+    assert.equal(whatIfKey({ 'course-code': ' eea6001 ' }), 'EEA6001');
+    assert.equal(whatIfKey({}), '');
+  });
+
+  test('applies expected grades to ongoing courses only, without changing the input', () => {
+    const before = JSON.stringify(courses);
+    const out = projectCourses(courses, { EEA6001: 'A', EEA5003: 'A', EEA5001: 'E' });
+    assert.deepEqual(out.map(c => c.grade), ['B', 'A', '', '']);
+    assert.equal(JSON.stringify(courses), before);
+  });
+
+  test('accepts a Map and ignores unknown grades', () => {
+    const out = projectCourses(courses, new Map([['EEA6001', 'Pass'], ['EEA5002', 'C']]));
+    assert.deepEqual(out.map(c => c.grade), ['B', '', 'C', '']);
+  });
+
+  test('with no expected grades, projected equals current', () => {
+    const r = projectGPA(courses, new Map());
+    assert.deepEqual(r.projected, r.current);
+    assert.deepEqual(r.current, { real: 3, overall: 3 });
+  });
+
+  test('a GPA-included course changes both; a non-included one only the Overall GPA', () => {
+    const r = projectGPA(courses, { EEA6001: 'A', EEA5002: 'C' });
+    assert.equal(r.projected.real, (3 * 3 + 4 * 3) / 6);                 // 3.5
+    assert.equal(r.projected.overall, (3 * 3 + 4 * 3 + 2 * 6) / 12);      // 2.75
+  });
+
+  test('level-3 ongoing courses never move the Real GPA', () => {
+    const l3 = { 'course-code': 'EEA3001', level: 3, credit: 3, status: 'Ongoing', 'is-gpa-included': 'Yes' };
+    const r = projectGPA([done, l3], { EEA3001: 'E' });
+    assert.equal(r.projected.real, 3);
+    assert.equal(r.projected.overall, 1.5);
+  });
+
+  test('gives a GPA where there was none yet', () => {
+    const r = projectGPA([real], { EEA6001: 'B+' });
+    assert.deepEqual(r.current, { real: null, overall: null });
+    assert.equal(formatGPA(r.projected.real), '3.30');
   });
 });

@@ -1299,6 +1299,116 @@ describe('Course Adder Helper (browser)', { skip }, () => {
 
   /* ─────────────────────────── Converted courses ─────────────────────────── */
 
+  describe('what-if GPA', () => {
+    const read = t => ({
+      results: [...t.$('whatIfResults').querySelectorAll('.gpa-box')].map(b => [
+        b.querySelector('.gpa-val').textContent, b.querySelector('.whatif-now').textContent.replace(/\s+/g, ' ').trim(),
+      ]),
+      note: t.$('whatIfResults').querySelector('.whatif-note').textContent.replace(/\s+/g, ' ').trim(),
+      clear: !t.$('btnWhatIfClear').disabled,
+    });
+    // EEW5611 marked not GPA-included, so it can only move the Overall GPA.
+    const DATA = FIXTURE.map(c => (c['course-code'] === 'EEW5611' ? { ...c, 'is-gpa-included': 'No' } : c));
+
+    test('lists the ongoing courses and starts at the current GPA', async () => {
+      const s = await page.run(async (t, data, readSrc) => {
+        await t.upload(data);
+        t.tab('stats');
+        return {
+          rows: t.tableText('whatIfTable').map(r => r.slice(0, 3)),
+          empty: !t.$('whatIfEmpty').hidden,
+          ...eval(readSrc)(t),
+        };
+      }, DATA, read.toString());
+      assert.deepEqual(s.rows, [
+        ['EEW5611 Industrial Training – Software', '6', 'Overall only'],
+        ['EEI6366 Big data Technologies & Distributed Systems', '3', '✅ Real + Overall'],
+      ]);
+      assert.equal(s.empty, false);
+      assert.deepEqual(s.results, [['3.67', 'now 3.67 ±0.00'], ['3.60', 'now 3.60 ±0.00']]);
+      assert.match(s.note, /^0 of 2 ongoing course\(s\) have an expected grade/);
+      assert.equal(s.clear, false);
+    });
+
+    test('expected grades project the Real and Overall GPA without changing any data', async () => {
+      const s = await page.run(async (t, data, readSrc) => {
+        await t.upload(data);
+        t.tab('stats');
+        const select = code => t.$('whatIfTable').querySelector(`[data-whatif="${code}"]`);
+        t.select(select('EEI6366'), 'A');
+        const one = eval(readSrc)(t);
+        t.select(select('EEW5611'), 'B');
+        const both = { ...eval(readSrc)(t), focusKept: document.body.contains(select('EEW5611')) };
+        t.$('btnDownload').click();
+        const saved = (await t.lastDownload()).data;
+        return {
+          one, both,
+          savedGrades: saved.filter(c => c.status === 'Ongoing').map(c => c.grade),
+          gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
+        };
+      }, DATA, read.toString());
+      // Real: (33 + 4×3) / 12 = 3.75 · Overall: (50.4 + 12) / 17 = 3.67
+      assert.deepEqual(s.one.results, [['3.75', 'now 3.67 +0.08'], ['3.67', 'now 3.60 +0.07']]);
+      // EEW5611 (not GPA-included) only moves the Overall GPA: (62.4 + 3×6) / 23 = 3.50
+      assert.deepEqual(s.both.results, [['3.75', 'now 3.67 +0.08'], ['3.50', 'now 3.60 −0.10']]);
+      assert.match(s.both.note, /^2 of 2/);
+      assert.equal(s.both.focusKept, true, 'choosing a grade does not rebuild the table');
+      assert.deepEqual(s.savedGrades, ['', ''], 'expected grades are not saved');
+      assert.deepEqual(s.gpa, ['3.67', '3.60'], 'the GPA overview is unchanged');
+    });
+
+    test('"Set all to" and Clear', async () => {
+      const s = await page.run(async (t, data, readSrc) => {
+        await t.upload(data);
+        t.tab('stats');
+        t.select('whatIfFillAll', 'A+');
+        const all = { ...eval(readSrc)(t), values: [...t.$('whatIfTable').querySelectorAll('select')].map(e => e.value), fill: t.$('whatIfFillAll').value };
+        t.$('btnWhatIfClear').click();
+        const cleared = { ...eval(readSrc)(t), values: [...t.$('whatIfTable').querySelectorAll('select')].map(e => e.value) };
+        return { all, cleared };
+      }, FIXTURE, read.toString());
+      assert.deepEqual(s.all.values, ['A+', 'A+']);
+      assert.equal(s.all.fill, '');
+      // Both ongoing courses GPA-included in the fixture: Real (33 + 4×3 + 4×6) / 18 = 3.83 · Overall (50.4 + 36) / 23 = 3.76
+      assert.deepEqual(s.all.results.map(r => r[0]), ['3.83', '3.76']);
+      assert.deepEqual(s.cleared.values, ['', '']);
+      assert.deepEqual(s.cleared.results.map(r => r[0]), ['3.67', '3.60']);
+      assert.equal(s.cleared.clear, false);
+    });
+
+    test('choices survive other edits, and follow courses that start or stop being ongoing', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        t.tab('stats');
+        t.select(t.$('whatIfTable').querySelector('[data-whatif="EEI6366"]'), 'C');
+        // Edit another course in the registered table: the choice stays.
+        t.select(t.dataRows('registeredTable')[0].querySelector('[data-key=grade]'), 'A');
+        const kept = t.$('whatIfTable').querySelector('[data-whatif="EEI6366"]').value;
+        // EEI6366 completes: it leaves the what-if table.
+        t.select(t.dataRows('registeredTable')[6].querySelector('[data-key=status]'), 'Completed');
+        const codes = [...t.$('whatIfTable').querySelectorAll('[data-whatif]')].map(e => e.dataset.whatif);
+        // No ongoing courses left: the card says so.
+        t.select(t.dataRows('registeredTable')[5].querySelector('[data-key=status]'), 'Completed');
+        return {
+          kept, codes,
+          empty: !t.$('whatIfEmpty').hidden, body: t.$('whatIfBody').hidden, actions: t.$('whatIfActions').hidden,
+        };
+      }, FIXTURE);
+      assert.deepEqual(s, { kept: 'C', codes: ['EEW5611'], empty: true, body: true, actions: true });
+    });
+
+    test('values from the file are escaped in the what-if table', async () => {
+      const s = await page.run(async t => {
+        const evil = '<img src=x onerror="window.__pwned=1">';
+        await t.upload([{ code: 'EEA5001"><img src=x>', name: evil, level: 5, credit: 3, status: 'Ongoing', 'is-gpa-included': 'Yes' }]);
+        t.tab('stats');
+        t.select(t.$('whatIfTable').querySelector('select'), 'A');
+        return { pwned: !!window.__pwned, imgs: t.$('whatIfCard').querySelectorAll('img').length, real: t.$('whatIfResults').querySelector('.gpa-val').textContent };
+      });
+      assert.deepEqual(s, { pwned: false, imgs: 0, real: '4.00' });
+    });
+  });
+
   describe('converted courses (BR-11, BR-12)', () => {
     /** The fixture with extra fields set on the course with the given code. */
     const convert = changes => FIXTURE.map(c => ({ ...c, ...(changes[c['course-code']] ?? {}) }));
