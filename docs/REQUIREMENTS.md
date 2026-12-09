@@ -535,6 +535,18 @@ level and credit replace the originals when set. The stored course keeps its ori
 - Any change to the registered list refreshes the statistics.
 - Editing a grade inline updates the GPA without a reload.
 
+#### FR-STAT-17 Converted courses table
+**Statement:** A "Converted Courses" table, at the bottom of the statistics page, lists every registered course
+with at least one converted value (code, name, type, level or credit), with all its converted values.
+
+**Acceptance criteria:**
+- Columns: Course, Status, Converted Code, Converted Name, Type, Level, Credit, Virtual Credits.
+- A converted type, level or credit is shown as "original → converted" (e.g. `4 → 6`); an unset one as `–`.
+- Hovering a converted type shows its category name.
+- Virtual Credits follows BR-12 (`0` when there are none).
+- The header badge shows the number of converted courses.
+- The table is hidden when no course has a converted value, and updates after every edit.
+
 ### 6.6 General UI
 
 #### FR-UI-01 Tabs
@@ -622,6 +634,7 @@ EEW5611 at level 5 marked No).
 | Course attributes list                     | DM-01                        |
 | Hidden converted level / credit, highlight | DM-01, BR-09, BR-11          |
 | Converted values used, virtual credits     | BR-11, BR-12, FR-STAT-02/03  |
+| Converted courses table                    | FR-STAT-17                   |
 | All attributes in add form                 | FR-ADD-01                    |
 | Auto-extract from code; level 5–6 in GPA   | BR-01, BR-02, FR-ADD-03      |
 | Delete course from both tables             | FR-REG-03, FR-QUE-01         |

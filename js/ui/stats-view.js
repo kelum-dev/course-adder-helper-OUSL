@@ -9,8 +9,8 @@
 import {
   DEFAULT_TARGET_CREDITS, FIELD_BY_KEY, GRADES, GRADE_POINTS, REPORTED_FIELDS, TABLE_FIELDS, TYPE_CODES,
 } from '../core/config.js';
-import { effectiveCourse } from '../core/conversion.js';
-import { courseLabel, hasConversion, missingFields } from '../core/course.js';
+import { effectiveCourse, virtualCredit } from '../core/conversion.js';
+import { courseLabel, hasConversion, isBlank, missingFields } from '../core/course.js';
 import { calculateGPA, formatGPA, gpaExclusionReason } from '../core/gpa.js';
 import * as store from '../core/store.js';
 import {
@@ -135,6 +135,38 @@ function renderGPA(courses) {
     <ul>${excluded.map(x => `<li>${escHtml(fullLabel(x.course))} – ${escHtml(x.reason)}</li>`).join('')}</ul>`;
 }
 
+/** "4 → 6" when a converted value is set, otherwise "–". */
+function changeCell(original, converted, title = '') {
+  if (isBlank(converted)) return '<span class="text-muted">–</span>';
+  const tip = title ? ` title="${escHtml(title)}"` : '';
+  return `<span${tip}><span class="text-muted">${cell(original)} →</span> <strong>${escHtml(converted)}</strong></span>`;
+}
+
+/** Every course with at least one converted value, with all its converted values (stored data). */
+function renderConvertedTable(stored) {
+  const converted = stored.filter(hasConversion);
+  $('convertedCard').hidden = converted.length === 0;
+  $('convertedTotal').textContent = converted.length;
+  if (converted.length === 0) return;
+
+  const rows = converted.map(c => {
+    const virtual = virtualCredit(c);
+    return `<tr>
+      <td>${escHtml(courseLabel(c))}</td>
+      <td>${cell(c.status)}</td>
+      <td>${cell(c['converted-course-code'])}</td>
+      <td>${cell(c['converted-name'])}</td>
+      <td>${changeCell(c.type, c['converted-type'], TYPE_CODES[c['converted-type']] ?? '')}</td>
+      <td>${changeCell(c.level, c['converted-level'])}</td>
+      <td>${changeCell(c.credit, c['converted-credit'])}</td>
+      <td>${virtual > 0 ? `<strong>${virtual}</strong>` : '<span class="text-muted">0</span>'}</td>
+    </tr>`;
+  });
+  setTable('convertedTable', [
+    'Course', 'Status', 'Converted Code', 'Converted Name', 'Type', 'Level', 'Credit', 'Virtual Credits',
+  ], rows);
+}
+
 function renderStatusTable(courses) {
   const rows = [...groupBy(courses, c => c.status || 'Unknown')].map(([status, list]) =>
     `<tr><td>${escHtml(status)}</td><td>${list.length}</td><td>${sumTotalCredits(list)}</td></tr>`);
@@ -206,6 +238,7 @@ export function renderStats() {
   renderProgress(courses);
   renderSummary(courses);
   renderGPA(courses);
+  renderConvertedTable(stored);
   renderStatusTable(courses);
   renderOngoingTable(courses);
 

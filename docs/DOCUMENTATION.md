@@ -328,6 +328,7 @@ property inventory check the stored values.
 | Missing properties | Courses with empty fields among `REPORTED_FIELDS` |
 | By year | Filter by `year-taken` |
 | Property inventory | How many courses use each field, and its distinct values |
+| Converted courses | Only shown when a course has a converted value: each such course with its converted code, name, type, level and credit (as "original → converted") and its virtual credits |
 
 ---
 
