@@ -329,7 +329,8 @@ level and credit replace the originals when set. The stored course keeps its ori
 - Virtual credits are included in: the credit progress bar, completed and ongoing credits, the status
   summary and the queue's total credits.
 - Virtual credits are not included in: the GPA, GPA-included credits, or the category and level
-  credit breakdowns.
+  credit breakdowns (in the statistics tab and in the queue statistics).
+- The Virtual Credits card and the progress text count completed and ongoing courses only, not dropped ones.
 
 ---
 
@@ -440,7 +441,7 @@ level and credit replace the originals when set. The stored course keeps its ori
 **Acceptance criteria:**
 - Chips: total courses, total credits, number compulsory, number elective.
 - Breakdowns of courses and credits by category, by level and by course type, using effective values (BR-11).
-- Total credits include virtual credits (BR-12).
+- Total credits include virtual credits; the breakdowns show converted credits only (BR-12).
 - A message is shown when the queue is empty.
 
 #### FR-QUE-03 Register All to Main
@@ -563,8 +564,18 @@ level and credit replace the originals when set. The stored course keeps its ori
 | Real GPA         | 3.67     |
 | Overall GPA      | 3.60     |
 
+In the fixture, EEX4373 has converted level 5, so it counts under level 5 in the level breakdown.
+
 ### TST-03 Regression tests
 Every bug fix comes with a test that fails without the fix.
+
+### TST-04 Converted courses
+**Statement:** BR-11 and BR-12 MUST be covered by unit tests (`test/unit/conversion.test.js`) and by
+the browser test group "converted courses (BR-11, BR-12)" in `test/e2e/app.test.js`.
+
+**Acceptance criteria:**
+- Unit tests cover a lower, equal, higher, 0, blank and non-numeric converted credit.
+- Browser tests cover the statistics tab, the queue statistics, row highlighting, labels, uploads and downloads.
 
 ---
 

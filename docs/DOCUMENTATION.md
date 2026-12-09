@@ -300,7 +300,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 
 **Queue**
 - The same editable table as the registered list.
-- **Live stats:** total courses, total credits, compulsory and elective counts, plus breakdowns by category, level and course type.
+- **Live stats:** total courses, total credits, compulsory and elective counts, plus breakdowns by category, level and course type. Converted values apply here too (see 7.1): total credits include virtual credits, but the breakdowns show converted credits only.
 - **Register All** moves courses into the registered list. A course whose code is already registered (for example after editing its code, or uploading a new file) is **skipped and stays in the queue**, and a warning lists it.
 - **Clear Queue** empties the queue after a confirmation.
 
@@ -318,12 +318,12 @@ property inventory check the stored values.
 
 | Section | Contents |
 |---|---|
-| Credit progress | Completed and ongoing credits against a target (default 125; a value ≤ 0 or an empty field falls back to the default) |
-| Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits; virtual credits |
+| Credit progress | Completed and ongoing credits (including virtual credits) against a target (default 125; a value ≤ 0 or an empty field falls back to the default). The text ends with ", incl. N virtual" when there are any |
+| Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits; virtual credits of completed and ongoing courses (always shown, explained on hover) |
 | GPA | Real GPA, Overall GPA, the formula, and a list of courses excluded from GPA with the reason |
 | Status | Courses and credits per status |
-| Ongoing courses | Details of each ongoing course |
-| By category / level / grade / course type / GPA inclusion | Grouped tables with course codes (hover a code to see the name) |
+| Ongoing courses | Details of each ongoing course; credits show as "2 (+1 virtual)" when there are virtual credits |
+| By category / level / grade / course type / GPA inclusion | Grouped tables with course codes (hover a code to see the name). Converted courses are marked 🔄 and the hover text names the converted course |
 | Missing properties | Courses with empty fields among `REPORTED_FIELDS` |
 | By year | Filter by `year-taken` |
 | Property inventory | How many courses use each field, and its distinct values |
@@ -379,8 +379,9 @@ the difference is the course's `virtual-credit`.
 | Used in | Credit used |
 |---|---|
 | GPA (Real and Overall), GPA-included credits | converted credit |
-| Category and level credit breakdowns | converted credit |
+| Category and level credit breakdowns (statistics and queue) | converted credit |
 | Progress bar, completed and ongoing credits, status summary, queue total | converted + virtual (`sumTotalCredits`) |
+| Virtual Credits card, ", incl. N virtual" in the progress text | virtual credits of completed and ongoing courses (not dropped) |
 
 Example: a 3-credit course converted to 2 credits adds 3 to completed
 credits, 2 to the GPA weighting, and shows 1 on the *Virtual Credits* card.
@@ -413,7 +414,7 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 |---|---|
 | `course.test.js` | key aliases, number conversion, option case, grade cleanup, type/category fixes, code rule, validation helpers |
 | `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall |
-| `conversion.test.js` | effective values, virtual credits, totals and GPA with converted credits |
+| `conversion.test.js` | effective values, virtual credits (lower, equal, higher, 0, blank or non-numeric converted credit), GPA flag unchanged by a converted level, totals and GPA weighting |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
@@ -448,6 +449,7 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 | Change grade points | `GRADE_POINTS` (best grade first, since grade tables follow this order) |
 | Change the default credit target | `DEFAULT_TARGET_CREDITS` |
 | Change GPA inclusion rules | `gpa.js` (gradability), `stats-view.js` `renderGPA` (Real GPA filter) |
+| Change how converted values or virtual credits are applied | `conversion.js` (`effectiveCourse`, `virtualCredit`); which totals include virtual credits: `sumTotalCredits` vs `sumCredits` in `stats-view.js` and `queue-view.js` |
 | Add a statistics table | Add a `<table id>` in `index.html` and call `renderGroupTable` or `setTable` in `renderStats` |
 | Update the predefined course list | `data/courses-db.json` (then run `npm run test:unit`) |
 
