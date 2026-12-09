@@ -56,7 +56,8 @@ Course Adder Helper/
 │   ├── components.css         Cards, buttons, badges, forms, tables, autocomplete, modal, toast
 │   └── stats.css              Statistics tab and live queue statistics
 ├── data/
-│   └── courses-db.json        Predefined course list (36 courses) used for suggestions
+│   ├── courses-db.json        Predefined course list (36 courses) used for suggestions
+│   └── demo-courses.json      Sample registered courses (27) for the "Load Demo Data" button
 ├── js/
 │   ├── main.js                Entry point: initialises every view, loads the course list
 │   ├── core/                  Pure logic, no DOM access (unit-testable in Node)
@@ -79,7 +80,8 @@ Course Adder Helper/
 │   │   ├── autocomplete.js    Suggestion dropdown with keyboard support
 │   │   ├── queue-view.js      Queue table, live queue stats, Register/Clear
 │   │   ├── edit-modal.js      Edit-all-fields popup
-│   │   └── stats-view.js      Statistics tab
+│   │   ├── stats-view.js      Statistics tab
+│   │   └── what-if-view.js    What-if GPA card (expected grades for ongoing courses)
 │   └── utils/
 │       ├── dom.js             $, escHtml, cell
 │       └── collections.js     groupBy, sumCredits, sumTotalCredits, percent, naturalCompare, uniqueSorted
@@ -285,6 +287,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 ### 6.1 Upload & Registered tab (`registered-view.js`, `course-table.js`)
 
 - **Upload:** click the zone, press Enter/Space on it, or drag a file onto it. If courses are already loaded, you're asked to confirm before they're replaced. You can upload the same file again.
+- **🎲 Load Demo Data:** fetches `data/demo-courses.json` (`DEMO_DATA_URL`) and loads it like an upload: it asks before replacing loaded courses, clears search, filters and sort, and shows an error toast if the file can't be fetched. Uploads and the demo share `toCourseList` (`file-io.js`). The demo is 27 real courses from the course list (2022–2026): completed, ongoing and dropped courses, two converted courses (one with a virtual credit) and one row missing its credit; it gives 62 completed + 14 ongoing credits, Real GPA 3.32, Overall GPA 3.38.
 - **Table:** every visible field can be edited in place. Changing the type code also updates the category.
 - **Row highlighting:**
   - orange (`hl-missing`): one of `course-code`, `name`, `level`, `credit` or `status` is empty (`CRITICAL_FIELDS`)
@@ -334,6 +337,7 @@ property inventory check the stored values.
 | Credit progress | Completed and ongoing credits (including virtual credits) against a target (default 125; a value ≤ 0 or an empty field falls back to the default). The text ends with ", incl. N virtual" when there are any |
 | Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits; virtual credits of completed and ongoing courses (always shown, explained on hover) |
 | GPA | Real GPA, Overall GPA, the formula, and a list of courses excluded from GPA with the reason |
+| What-if GPA (`what-if-view.js`) | An expected-grade dropdown for each ongoing course, *Set all to* and *Clear*; shows the projected Real and Overall GPA with the current value and the change. Courses not GPA-included, and level 3, only move the Overall GPA. Expected grades are kept in memory only (by course code): never saved, not in the download, and the GPA overview is unchanged. Choosing a grade only re-renders the results, so the dropdown keeps focus |
 | Status | Courses and credits per status |
 | Ongoing courses | Details of each ongoing course; credits show as "2 (+1 virtual)" when there are virtual credits |
 | By category / level / grade / course type / GPA inclusion | Grouped tables with course codes (hover a code to see the name). Converted courses are marked 🔄 and the hover text names the converted course |
@@ -436,7 +440,8 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 | File | Covers |
 |---|---|
 | `course.test.js` | key aliases, number conversion, option case, grade cleanup, type/category fixes, code rule, GPA Included suggestion, validation helpers |
-| `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall, level 3 never in the Real GPA, the level-3 warning check |
+| `gpa.test.js` | exclusion reasons, weighted average, Real vs Overall, level 3 never in the Real GPA, the level-3 warning check, what-if projection (`projectCourses`, `projectGPA`) |
+| `demo-data.test.js` | `demo-courses.json`: clean and valid values, real courses from the course list, GPA rules, feature coverage, expected statistics |
 | `table-view.test.js` | search, filters, "(empty)", problems only, sort order (numbers, grades, text, empty last, stable) |
 | `conversion.test.js` | effective values, virtual credits (lower, equal, higher, 0, blank or non-numeric converted credit), GPA flag unchanged by a converted level, totals and GPA weighting |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
@@ -451,7 +456,7 @@ code, for someone to review. It does not fail the run.
 ### 9.2 Browser tests (`test/e2e/`)
 
 - `harness.js` serves the project over a local `node:http` server, launches headless Chromium, and drives it over the Chrome DevTools Protocol (built-in `WebSocket`). `confirm()` and downloads are stubbed so the tests can control and inspect them.
-- `app.test.js` covers the initial state, uploading, table editing, search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue, the edit modal, statistics, converted courses and virtual credits, and untrusted file content.
+- `app.test.js` covers the initial state, uploading, the demo dataset, table editing, search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue, the edit modal, statistics, what-if GPA, converted courses and virtual credits, and untrusted file content.
 - The browser is found from `CHROME_PATH`, or from `chromium-browser`, `chromium` or `google-chrome` on the PATH. If none is found, the browser tests are **skipped**.
 
 ### 9.3 Fixture
@@ -472,6 +477,7 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 | Add a type code | `TYPE_CODES` |
 | Change grade points | `GRADE_POINTS` (best grade first, since grade tables follow this order) |
 | Change the default credit target | `DEFAULT_TARGET_CREDITS` |
+| Change the demo dataset | `data/demo-courses.json`, then update the expected values in `test/unit/demo-data.test.js` and the "demo dataset" browser tests |
 | Change GPA inclusion rules | `gpa.js` (gradability, `countsForRealGpa`, `isLevel3MarkedForGpa`); the add-form default: `suggestGpaIncluded` in `course.js` |
 | Add a filter to the registered table | `FILTER_KEYS` (and `SEARCH_KEYS`) in `table-view.js` |
 | Change how converted values or virtual credits are applied | `conversion.js` (`effectiveCourse`, `virtualCredit`); which totals include virtual credits: `sumTotalCredits` vs `sumCredits` in `stats-view.js` and `queue-view.js` |

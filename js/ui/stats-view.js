@@ -15,6 +15,7 @@ import {
   LEVEL3_GPA_WARNING, calculateGPA, countsForRealGpa, formatGPA, gpaExclusionReason,
 } from '../core/gpa.js';
 import * as store from '../core/store.js';
+import { initWhatIf, renderWhatIf } from './what-if-view.js';
 import {
   groupBy, naturalCompare, percent, sumCredits, sumTotalCredits, sumVirtualCredits, uniqueSorted,
 } from '../utils/collections.js';
@@ -248,6 +249,7 @@ export function renderStats() {
   renderProgress(courses);
   renderSummary(courses);
   renderGPA(courses);
+  renderWhatIf(courses);
   renderConvertedTable(stored);
   renderStatusTable(courses);
   renderOngoingTable(courses);
@@ -286,6 +288,7 @@ export function initStatsView() {
   $('totalCreditsDefault').textContent = `(default: ${DEFAULT_TARGET_CREDITS})`;
   $('totalCreditsTarget').addEventListener('input', () => renderProgress(effectiveRegistered()));
   $('yearSelect').addEventListener('change', renderYearTable);
+  initWhatIf();
 
   store.subscribe(source => {
     if (source === store.SOURCES.REGISTERED) renderStats();

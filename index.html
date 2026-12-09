@@ -161,6 +161,25 @@
         </div>
       </div>
 
+      <div class="card" id="whatIfCard">
+        <div class="card-header">
+          <h2>🔮 What-if GPA</h2>
+          <div class="btn-group" id="whatIfActions">
+            <label class="text-muted" for="whatIfFillAll">Set all to</label>
+            <select id="whatIfFillAll" class="whatif-fill"><option value="">–</option><option value="A+">A+</option><option value="A">A</option><option value="A-">A-</option><option value="B+">B+</option><option value="B">B</option><option value="B-">B-</option><option value="C+">C+</option><option value="C">C</option><option value="C-">C-</option><option value="D+">D+</option><option value="D">D</option><option value="E">E</option></select>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnWhatIfClear" disabled>✖ Clear</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="text-muted" id="whatIfEmpty">No ongoing courses. Courses with status "Ongoing" appear here so you can try expected grades.</p>
+          <div id="whatIfBody" hidden>
+            <p class="text-muted whatif-intro">Pick the grade you expect in each ongoing course to see your projected GPA.</p>
+            <div class="table-wrap"><table id="whatIfTable"></table></div>
+            <div class="gpa-row whatif-results" id="whatIfResults"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header"><h2>📌 Status Summary</h2></div>
         <div class="card-body flush"><div class="table-wrap"><table id="statusTable"></table></div></div>

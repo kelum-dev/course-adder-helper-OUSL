@@ -380,6 +380,18 @@ level and credit replace the originals when set. The stored course keeps its ori
 **Acceptance criteria:**
 - Choosing the same file a second time triggers a new upload.
 
+#### FR-UPL-04 Demo dataset
+**Statement:** A "Load Demo Data" button on the first tab loads `data/demo-courses.json`, so visitors and
+testers can try the app without a file of their own.
+
+**Acceptance criteria:**
+- If registered courses exist, the user is asked before they are replaced (as FR-UPL-02).
+- Loading clears search, filters and sort, and a toast reads "Loaded 27 courses from the demo dataset".
+- If the file cannot be fetched, an error toast is shown and nothing changes.
+- The demo uses real courses from the course list with valid values, shows every status, converted courses
+  with a virtual credit and one row with a missing value, and produces no warnings when loaded.
+- It gives 62 completed + 14 ongoing credits, Real GPA 3.32, Overall GPA 3.38 (TST-07).
+
 #### FR-REG-01 Registered table
 **Statement:** Show the registered courses in a table with all non-hidden fields.
 
@@ -549,6 +561,22 @@ level and credit replace the originals when set. The stored course keeps its ori
 - "Excluded from GPA (n)" lists each excluded course with its reason (BR-06).
 - "Not counted in the Real GPA (n)" lists level-3 courses flagged Yes (BR-02), shown only when there are any.
 
+#### FR-STAT-18 What-if GPA
+**Statement:** A "What-if GPA" card, under the GPA overview, lets the user pick an expected grade for each
+ongoing course and shows the projected Real and Overall GPA.
+
+**Acceptance criteria:**
+- One row per ongoing course: course, credits, whether it counts in the Real and Overall GPA or the Overall GPA
+  only, and an expected-grade dropdown (blank = no projection for that course).
+- The projected Real and Overall GPA follow BR-07 with the expected grades applied, and show the current value
+  and the change (e.g. "now 3.67 +0.08"). Courses not flagged GPA Included, and level-3 courses, only move the
+  Overall GPA (BR-02).
+- "Set all to" applies one grade to every ongoing course; "Clear" removes every choice and is disabled when
+  there are none.
+- Expected grades are not saved: the courses, the download and the GPA overview are unchanged.
+- Choices are kept when other courses are edited; a course that is no longer ongoing leaves the card.
+- With no ongoing courses, the card says so and hides its controls.
+
 #### FR-STAT-05 to FR-STAT-14 Statistics tables
 
 | ID         | Table                     | Columns                                 | Order / notes         |
@@ -654,6 +682,15 @@ the browser test group "registered table search, filter and sort".
 `test/unit/course.test.js`, `countsForRealGpa` and `isLevel3MarkedForGpa` in `test/unit/gpa.test.js`) and by
 the browser test group "GPA Included rules (level 3 never in the Real GPA)".
 
+
+### TST-07 Demo dataset
+**Statement:** FR-UPL-04 MUST be covered by unit tests (`test/unit/demo-data.test.js`: values, links to the
+course list, GPA rules, expected statistics) and by the browser test group "demo dataset".
+
+### TST-08 What-if GPA
+**Statement:** FR-STAT-18 MUST be covered by unit tests (`projectCourses`, `projectGPA` in
+`test/unit/gpa.test.js`) and by the browser test group "what-if GPA", with hand-checked projected values.
+
 ---
 
 ## 8. Out of scope
@@ -718,5 +755,7 @@ now checks that no level-3 course in the list is flagged Yes.
 | Is included in GPA                         | FR-STAT-11                   |
 | Credit progress bar, editable total (125)  | FR-STAT-02                   |
 | Real / Overall GPA, excluded courses shown | FR-STAT-04, BR-06, BR-07     |
+| Demo dataset for visitors and testing      | FR-UPL-04, TST-07            |
+| What-if GPA with expected grades           | FR-STAT-18, TST-08           |
 | Type code table                            | DM-02 (adds R = Research)    |
 | Grade / GPV table and GPA formula          | DM-03, BR-07                 |

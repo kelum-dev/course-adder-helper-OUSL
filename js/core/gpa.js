@@ -51,3 +51,32 @@ export function calculateGPA(courses) {
 }
 
 export const formatGPA = gpa => (gpa === null ? '–' : gpa.toFixed(2));
+
+/* ── What-if projection ────────────────────────────── */
+
+/** Key used to remember an expected grade for a course: its code, upper-cased. */
+export const whatIfKey = course => String(course['course-code'] ?? '').trim().toUpperCase();
+
+/**
+ * Courses as they would be if every ongoing course with an expected grade
+ * finished with that grade. Other courses, and unknown grades, are left as
+ * they are; the given courses are not changed.
+ * @param courses        effective courses
+ * @param expectedGrades Map or object: whatIfKey → grade
+ */
+export function projectCourses(courses, expectedGrades) {
+  const get = key => (expectedGrades instanceof Map ? expectedGrades.get(key) : expectedGrades?.[key]);
+  return courses.map(course => {
+    const grade = course.status === 'Ongoing' && whatIfKey(course) ? get(whatIfKey(course)) : undefined;
+    return grade && Object.hasOwn(GRADE_POINTS, grade) ? { ...course, grade } : course;
+  });
+}
+
+/** Real and Overall GPA, now and with the expected grades applied. */
+export function projectGPA(courses, expectedGrades) {
+  const projected = projectCourses(courses, expectedGrades);
+  return {
+    current: { real: calculateGPA(courses.filter(countsForRealGpa)), overall: calculateGPA(courses) },
+    projected: { real: calculateGPA(projected.filter(countsForRealGpa)), overall: calculateGPA(projected) },
+  };
+}

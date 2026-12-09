@@ -2,8 +2,9 @@
 
 A backend-free web app for managing registered university courses: upload a
 JSON file of registered courses, edit them, add new courses (with suggestions
-from a predefined course list), view statistics and GPA, and download the
-updated JSON. Courses converted after a syllabus change use their converted
+from a predefined course list), view statistics and GPA, try expected grades
+for ongoing courses in a what-if GPA calculator, and download the updated
+JSON. Courses converted after a syllabus change use their converted
 type, level and credit in every calculation; credits lost in a conversion
 are kept as *virtual credits* (counted in total credits, not in the GPA).
 
@@ -45,7 +46,7 @@ test/
   e2e/
     harness.js  serves the app, launches the browser, drives it over DevTools
     app.test.js upload, demo dataset, editing, search/filter/sort, GPA Included rules,
-                add form, autocomplete, queue, edit modal, statistics, download,
+                add form, autocomplete, queue, edit modal, statistics, what-if GPA, download,
                 HTML-injection scenarios
   fixtures/     sample registered-courses file with hand-checked statistics
 ```
@@ -86,6 +87,7 @@ js/
     queue-view.js          Queue table, live queue statistics, register/clear
     edit-modal.js          Edit all fields, including hidden ones
     stats-view.js          Statistics tab
+    what-if-view.js        What-if GPA: expected grades for ongoing courses
     tabs.js, toast.js
   utils/
     dom.js                 $, HTML escaping
