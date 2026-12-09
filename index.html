@@ -44,13 +44,16 @@
     <div class="card">
       <div class="card-header">
         <h2>📂 Upload Registered Courses JSON</h2>
-        <button type="button" class="btn btn-success" id="btnDownload" disabled>⬇ Download Updated JSON</button>
+        <div class="btn-group">
+          <button type="button" class="btn btn-ghost" id="btnLoadDemo" title="Load a sample list of registered courses to try the app">🎲 Load Demo Data</button>
+          <button type="button" class="btn btn-success" id="btnDownload" disabled>⬇ Download Updated JSON</button>
+        </div>
       </div>
       <div class="card-body">
         <div class="upload-zone" id="uploadZone" role="button" tabindex="0">
           <div class="upload-icon" aria-hidden="true">📄</div>
           <strong>Click or drag &amp; drop your registered courses JSON file here</strong>
-          <p>Accepts a JSON array of course objects</p>
+          <p>Accepts a JSON array of course objects. No file yet? Use <strong>🎲 Load Demo Data</strong> to try the app.</p>
           <input type="file" id="fileInput" accept=".json,application/json" hidden>
         </div>
       </div>

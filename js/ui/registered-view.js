@@ -6,7 +6,8 @@ import { hasConversion, isMissingCritical } from '../core/course.js';
 import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
 import { emptyViewState } from '../core/table-view.js';
-import { downloadJson, readCoursesFile } from '../services/file-io.js';
+import { DEMO_DATA_URL } from '../core/config.js';
+import { downloadJson, fetchJson, readCoursesFile, toCourseList } from '../services/file-io.js';
 import { $ } from '../utils/dom.js';
 import { createCourseTable } from './course-table.js';
 import { openEditModal } from './edit-modal.js';
@@ -14,6 +15,12 @@ import { createTableToolbar } from './table-toolbar.js';
 import { showToast } from './toast.js';
 
 let toolbar = null;
+
+/** Ask before replacing loaded courses. */
+function confirmReplace() {
+  const existing = store.getCourses(store.SOURCES.REGISTERED).length;
+  return existing === 0 || confirm(`Replace the ${existing} registered courses currently loaded?`);
+}
 
 async function handleFile(file) {
   let courses;
@@ -24,11 +31,27 @@ async function handleFile(file) {
     return;
   }
   // Outside the try: a rendering bug must not be reported as a bad file.
-  const existing = store.getCourses(store.SOURCES.REGISTERED).length;
-  if (existing > 0 && !confirm(`Replace the ${existing} registered courses currently loaded?`)) return;
-  toolbar?.reset(); // a new file starts with no search, filters or sort
+  if (!confirmReplace()) return;
+  loadCourses(courses, file.name);
+}
+
+/** Load the demo dataset, so visitors can try the app without a file of their own. */
+async function loadDemo() {
+  if (!confirmReplace()) return;
+  let courses;
+  try {
+    courses = toCourseList(await fetchJson(DEMO_DATA_URL));
+  } catch (err) {
+    showToast(`Could not load the demo data (${err.message})`, 'error');
+    return;
+  }
+  loadCourses(courses, 'the demo dataset');
+}
+
+function loadCourses(courses, sourceName) {
+  toolbar?.reset(); // new data starts with no search, filters or sort
   store.setRegistered(courses);
-  showToast(`Loaded ${courses.length} courses from ${file.name}`, 'success');
+  showToast(`Loaded ${courses.length} courses from ${sourceName}`, 'success');
   const level3 = store.getCourses(store.SOURCES.REGISTERED).filter(isLevel3MarkedForGpa);
   if (level3.length > 0) {
     showToast(`${level3.length} level 3 course(s) are marked GPA Included. ${LEVEL3_GPA_WARNING}, so they will not count towards it`, 'warn');
@@ -84,6 +107,7 @@ function renderHeader() {
 export function initRegisteredView() {
   initUploadZone();
   $('btnDownload').addEventListener('click', download);
+  $('btnLoadDemo').addEventListener('click', loadDemo);
 
   const view = emptyViewState();
   const getCourses = () => store.getCourses(store.SOURCES.REGISTERED);

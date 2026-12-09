@@ -255,6 +255,95 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     });
   });
 
+  /* ─────────────────────────── Demo dataset ─────────────────────────── */
+
+  describe('demo dataset', () => {
+    const DEMO = JSON.parse(readFileSync(new URL('../../data/demo-courses.json', import.meta.url), 'utf8'));
+
+    // The button fetches the file, so wait until the toast reports the result.
+    const loadDemo = async t => {
+      const before = t.toasts().length;
+      t.$('btnLoadDemo').click();
+      for (let i = 0; i < 100 && t.toasts().length === before && !__t.confirms.length; i++) await t.sleep(20);
+      await t.sleep(20);
+    };
+
+    test('the button loads the demo courses and fills the statistics', async () => {
+      const s = await page.run(async (t, loadSrc) => {
+        const enabled = !t.$('btnLoadDemo').disabled;
+        await eval(loadSrc)(t);
+        t.tab('stats');
+        const cards = Object.fromEntries([...t.$('summaryStats').children]
+          .map(c => [c.querySelector('.stat-lbl').textContent, c.querySelector('.stat-val').textContent]));
+        return {
+          enabled,
+          rows: t.dataRows('registeredTable').length,
+          toasts: t.toasts().map(x => `${x.type}:${x.text}`),
+          badges: [t.$('regCount').textContent, t.$('missingCount').textContent, t.$('convertedCount').textContent],
+          download: !t.$('btnDownload').disabled,
+          progress: t.$('progressText').textContent,
+          gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
+          virtual: cards['Virtual Credits'],
+          gpaCredits: cards['GPA-Included Credits'],
+          converted: t.dataRows('convertedTable').length,
+        };
+      }, loadDemo.toString());
+      assert.equal(s.enabled, true);
+      assert.equal(s.rows, 27);
+      assert.deepEqual(s.toasts, ['success:Loaded 27 courses from the demo dataset'], 'no warnings for the demo data');
+      assert.deepEqual(s.badges, ['27', '⚠️ 1 missing fields', '🔄 2 converted']);
+      assert.equal(s.download, true);
+      assert.equal(s.progress, '62 completed + 14 ongoing = 76 / 125 (49 remaining), incl. 1 virtual');
+      assert.deepEqual(s.gpa, ['3.32', '3.38']);
+      assert.equal(s.virtual, '1');
+      assert.equal(s.gpaCredits, '40');
+      assert.equal(s.converted, 2);
+    });
+
+    test('downloading right after loading gives back the demo file', async () => {
+      const s = await page.run(async (t, loadSrc) => {
+        await eval(loadSrc)(t);
+        t.$('btnDownload').click();
+        return (await t.lastDownload()).data;
+      }, loadDemo.toString());
+      assert.deepEqual(s, DEMO);
+    });
+
+    test('asks before replacing loaded courses; cancelling keeps them, accepting resets the filters', async () => {
+      const s = await page.run(async (t, data, loadSrc) => {
+        await t.upload(data);
+        t.type('regSearch', 'eei');
+        __t.confirmAnswer = false;
+        await eval(loadSrc)(t);
+        const cancelled = { asked: __t.confirms.at(-1), rows: t.dataRows('registeredTable').length };
+        __t.confirmAnswer = true;
+        __t.confirms.length = 0;
+        await eval(loadSrc)(t);
+        return {
+          cancelled,
+          rows: t.dataRows('registeredTable').length,
+          search: t.$('regSearch').value,
+          toast: t.lastToast().text,
+        };
+      }, FIXTURE, loadDemo.toString());
+      assert.deepEqual(s.cancelled, { asked: 'Replace the 9 registered courses currently loaded?', rows: 4 });
+      assert.deepEqual(s, { cancelled: s.cancelled, rows: 27, search: '', toast: 'Loaded 27 courses from the demo dataset' });
+    });
+
+    test('a failed download of the demo file shows an error and changes nothing', async () => {
+      const s = await page.run(async (t, data, loadSrc) => {
+        await t.upload(data);
+        __t.confirmAnswer = true;
+        const realFetch = window.fetch;
+        window.fetch = url => (String(url).includes('demo-courses') ? Promise.resolve(new Response('', { status: 404, statusText: 'Not Found' })) : realFetch(url));
+        await eval(loadSrc)(t);
+        window.fetch = realFetch;
+        return { toast: t.lastToast(), rows: t.dataRows('registeredTable').length };
+      }, FIXTURE, loadDemo.toString());
+      assert.deepEqual(s, { toast: { text: 'Could not load the demo data (404 Not Found)', type: 'error' }, rows: 9 });
+    });
+  });
+
   /* ─────────────────────────── Search, filter and sort ─────────────────────────── */
 
   describe('registered table search, filter and sort', () => {
@@ -556,15 +645,18 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.equal(s.queued, 1);
     });
 
-    test('picking a level-3 course marked Yes from the course list warns', async () => {
+    test('picking a predefined level-3 course gives No and no warning; switching it to Yes warns', async () => {
       const s = await page.run(t => {
         t.tab('add');
         t.type('add-course-code', 'LLJ3265');
         t.$('dropCode').children[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-        return t.toasts().filter(x => x.type === 'warn').map(x => x.text);
+        const picked = { flag: t.$('add-is-gpa-included').value, warns: t.toasts().filter(x => x.type === 'warn').length };
+        t.select('add-is-gpa-included', 'Yes');
+        return { picked, warns: t.toasts().filter(x => x.type === 'warn').map(x => x.text) };
       });
-      assert.equal(s.length, 1);
-      assert.match(s[0], WARN);
+      assert.deepEqual(s.picked, { flag: 'No', warns: 0 });
+      assert.equal(s.warns.length, 1);
+      assert.match(s.warns[0], WARN);
     });
 
     test('marking a level-3 course GPA Included in the table warns, and the Real GPA ignores it', async () => {

@@ -50,7 +50,7 @@ describe('courses-db.json', () => {
     assert.deepEqual(exceptions, ['EEX4373=Yes', 'EEW5611=No']);
   });
 
-  test('no level-3 course is marked GPA Included', { todo: 'LLJ3265 is level 3 and marked Yes: needs review by the user' }, () => {
+  test('no level-3 course is marked GPA Included', () => {
     const level3 = courses.filter(c => Number(c.level) === 3 && c['is-gpa-included'] === 'Yes').map(c => c['course-code']);
     assert.deepEqual(level3, []);
   });
