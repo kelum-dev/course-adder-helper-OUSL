@@ -442,13 +442,11 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
-| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code, GPA flags follow the rule apart from the known exceptions (EEX4373, EEW5611) |
+| `courses-db.test.js` | `courses-db.json` integrity: non-empty array, code and name present, unique codes, values the form can show, category matches the type code, GPA flags follow the rule apart from the known exceptions (EEX4373, EEW5611), no level-3 course flagged GPA Included |
 
-Two tests are marked **todo**; they report data for someone to review and
-don't fail the run:
-- *"values agree with the course-code rule"* lists predefined courses whose
-  type, level or credit doesn't match their code.
-- *"no level-3 course is marked GPA Included"* reports LLJ3265.
+The test *"values agree with the course-code rule"* is marked **todo**. It
+lists predefined courses whose type, level or credit doesn't match their
+code, for someone to review. It does not fail the run.
 
 ### 9.2 Browser tests (`test/e2e/`)
 
@@ -485,7 +483,7 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 ## 11. Known limitations and open questions
 
 - **No persistence:** data is lost on reload unless you download it.
-- **Course-list GPA flags:** with the rule decided (levels 5–6 and compulsory level 4 by default, exceptions allowed, level 3 never), the only differences are the exceptions EEX4373 and EEW5611, and `LLJ3265`, a level-3 course flagged `Yes`. LLJ3265 has no effect on the Real GPA but still needs a data review.
+- **Course-list GPA flags:** with the rule decided (levels 5–6 and compulsory level 4 by default, exceptions allowed, level 3 never), the only differences are the exceptions EEX4373 and EEW5611. (`LLJ3265`, a level-3 course flagged `Yes`, was corrected to `No`.)
 - **The GPA flag doesn't follow the level:** editing a course's level doesn't update `is-gpa-included`.
 - **Converted courses don't affect duplicate checks:** adding a course whose code is another course's converted code isn't rejected.
 - Only the `Drop` status is excluded from GPA. An `Ongoing` course that has a grade would count.
