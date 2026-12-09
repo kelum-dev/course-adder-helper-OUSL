@@ -4,11 +4,15 @@
  */
 import { hasConversion, isMissingCritical } from '../core/course.js';
 import * as store from '../core/store.js';
+import { emptyViewState } from '../core/table-view.js';
 import { downloadJson, readCoursesFile } from '../services/file-io.js';
 import { $ } from '../utils/dom.js';
 import { createCourseTable } from './course-table.js';
 import { openEditModal } from './edit-modal.js';
+import { createTableToolbar } from './table-toolbar.js';
 import { showToast } from './toast.js';
+
+let toolbar = null;
 
 async function handleFile(file) {
   let courses;
@@ -21,6 +25,7 @@ async function handleFile(file) {
   // Outside the try: a rendering bug must not be reported as a bad file.
   const existing = store.getCourses(store.SOURCES.REGISTERED).length;
   if (existing > 0 && !confirm(`Replace the ${existing} registered courses currently loaded?`)) return;
+  toolbar?.reset(); // a new file starts with no search, filters or sort
   store.setRegistered(courses);
   showToast(`Loaded ${courses.length} courses from ${file.name}`, 'success');
 }
@@ -75,15 +80,33 @@ export function initRegisteredView() {
   initUploadZone();
   $('btnDownload').addEventListener('click', download);
 
-  createCourseTable({
+  const view = emptyViewState();
+  const getCourses = () => store.getCourses(store.SOURCES.REGISTERED);
+  let table = null;
+  toolbar = createTableToolbar({
+    container: $('regToolbar'),
+    idPrefix: 'reg',
+    view,
+    getCourses,
+    onChange: () => table.render(),
+  });
+
+  table = createCourseTable({
     source: store.SOURCES.REGISTERED,
     table: $('registeredTable'),
     emptyText: 'No registered courses yet. Upload a JSON file above, or register courses from the "Add Courses" tab.',
     onEdit: openEditModal,
+    view,
+    onRender: counts => {
+      $('regToolbar').hidden = counts.total === 0;
+      toolbar.showCount(counts);
+    },
   });
 
   store.subscribe(source => {
-    if (source === store.SOURCES.REGISTERED) renderHeader();
+    if (source !== store.SOURCES.REGISTERED) return;
+    renderHeader();
+    toolbar.refresh(); // dropdowns list the values now in the data
   });
   renderHeader();
 }
