@@ -926,6 +926,51 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s.cleared, { row: false, virtual: '0' });
     });
 
+    test('the converted courses table lists every course with a converted value', async () => {
+      const data = convert({
+        EEX4373: { // already has converted level 5 in the fixture
+          'converted-course-code': 'EEI6273', 'converted-name': 'Applied Data Science',
+          'converted-type': 'I', 'converted-credit': 2,
+        },
+        AGM3263: { 'converted-name': 'Professional Communication' },
+      });
+      const s = await page.run(async (t, data) => {
+        await t.upload(data); t.tab('stats');
+        const typeCell = t.rows('convertedTable').find(r => r.cells[0].textContent.startsWith('EEX4373')).cells[4];
+        return {
+          visible: !t.$('convertedCard').hidden,
+          count: t.$('convertedTotal').textContent,
+          head: [...t.$('convertedTable').tHead.rows[0].cells].map(c => c.textContent),
+          rows: t.tableText('convertedTable'),
+          typeTitle: typeCell.querySelector('[title]').title,
+        };
+      }, data);
+      assert.equal(s.visible, true);
+      assert.equal(s.count, '2');
+      assert.deepEqual(s.head, ['Course', 'Status', 'Converted Code', 'Converted Name', 'Type', 'Level', 'Credit', 'Virtual Credits']);
+      assert.deepEqual(s.rows, [
+        ['AGM3263 Communication Skills', 'Completed', '–', 'Professional Communication', '–', '–', '–', '0'],
+        ['EEX4373 Data Science', 'Completed', 'EEI6273', 'Applied Data Science', 'X → I', '4 → 5', '3 → 2', '1'],
+      ]);
+      assert.equal(s.typeTitle, 'Industrial');
+    });
+
+    test('the converted courses table is hidden when no course is converted, and follows edits', async () => {
+      const plain = FIXTURE.map(({ 'converted-level': _l, 'converted-credit': _c, ...c }) => c);
+      const s = await page.run(async (t, data) => {
+        await t.upload(data); t.tab('stats');
+        const hidden = t.$('convertedCard').hidden;
+        t.tab('upload');
+        t.dataRows('registeredTable')[0].querySelector('[data-action=edit]').click();
+        t.select('edit-converted-level', '4');
+        t.$('editForm').requestSubmit();
+        return { hidden, shown: !t.$('convertedCard').hidden, rows: t.tableText('convertedTable').map(r => [r[0], r[5]]) };
+      }, plain);
+      assert.equal(s.hidden, true);
+      assert.equal(s.shown, true);
+      assert.deepEqual(s.rows, [['AGM3263 Communication Skills', '3 → 4']]);
+    });
+
     test('the missing-properties report and inventory check stored values, not converted ones', async () => {
       const data = convert({ EGAP: { 'converted-level': 3 } }); // level is blank
       const s = await page.run(async (t, data) => {
