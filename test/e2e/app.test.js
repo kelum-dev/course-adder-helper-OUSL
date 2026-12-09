@@ -104,6 +104,19 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s, ['AGM3263', 'Comm', '3', 'M', 'Management', '2022', 'Completed']);
     });
 
+    test('a one-letter category is shown and saved as the full name', async () => {
+      const s = await page.run(async t => {
+        await t.upload([{ 'course-code': 'EEI3262', name: 'OOP', type: 'I', category: 'I' }]);
+        const row = t.dataRows('registeredTable')[0];
+        const view = [t.cellValue(row, 'type'), t.cellValue(row, 'category')];
+        t.$('btnDownload').click();
+        const saved = (await t.lastDownload()).data[0];
+        return { view, saved: [saved.type, saved.category] };
+      });
+      assert.deepEqual(s.view, ['I', 'Industrial']);
+      assert.deepEqual(s.saved, ['I', 'Industrial']);
+    });
+
     test('lower-case status values are recognised', async () => {
       const s = await page.run(async t => {
         await t.upload([{ code: 'A1', name: 'x', level: 3, credit: 3, status: 'completed', grade: 'A' }]);

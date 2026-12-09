@@ -257,6 +257,8 @@ the predefined list or a manual edit. BR-01 only suggests a default when a code 
 - Swapped values (`type: "Industrial"`, `category: "I"`) are swapped back.
 - A category name given as the type is turned into its code, and the category is filled in.
 - A type code with no category gets its category filled in.
+- A one-letter code in the category (`type: "I"`, `category: "I"`) becomes the full name (`Industrial`),
+  in the table and in the downloaded file. When the two letters disagree, the type wins.
 
 ### BR-05 Unique course codes
 **Statement:** A course code (ignoring case) appears only once across the registered list and the queue.

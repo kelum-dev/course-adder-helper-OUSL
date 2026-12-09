@@ -73,6 +73,17 @@ describe('normalizeCourse', () => {
     assert.equal(c.category, 'Engineering');
   });
 
+  test('a one-letter code in category becomes the full name', () => {
+    const c = normalizeCourse({ type: 'I', category: 'I' });
+    assert.deepEqual([c.type, c.category], ['I', 'Industrial']);
+    assert.equal(normalizeCourse({ Type: 'm', Category: 'm' }).category, 'Management');
+  });
+
+  test('when type and category letters disagree, the type wins', () => {
+    const c = normalizeCourse({ type: 'i', category: 'x' });
+    assert.deepEqual([c.type, c.category], ['I', 'Industrial']);
+  });
+
   test('converts a category name given as the type into code + name', () => {
     const c = normalizeCourse({ type: 'Industrial' });
     assert.equal(c.type, 'I');

@@ -266,6 +266,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 | Unknown grade (e.g. `P`) | kept as written, but shown as excluded from GPA |
 | `is-gpa-included: true/false` | `Yes` / `No` |
 | `type: "Industrial"`, `category: "I"` (swapped) | swapped back |
+| `type: "I"`, `category: "I"` (code in both) | category becomes `Industrial`; if the letters differ, the type wins |
 | `type: "Industrial"` with no category | `type: "I"`, `category: "Industrial"` |
 | Type code with no category | category filled in from the code |
 | Lower-case course code | upper case |

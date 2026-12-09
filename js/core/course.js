@@ -52,8 +52,9 @@ const typeCodeForName = name =>
 
 /**
  * "type" holds the one-letter code (I, X, M…) and "category" the full name
- * (Industrial, Engineering…). Some files have them the other way round, or
- * only give the name, so fix those cases and fill a missing category.
+ * (Industrial, Engineering…). Some files have them the other way round, give
+ * a code in both, or only give the name, so fix those cases and fill a
+ * missing category.
  */
 /** A converted type may be given as a name ("Industrial") or in lower case; store the code. */
 function normalizeConvertedType(course) {
@@ -75,6 +76,9 @@ function reconcileTypeAndCategory(course) {
     course.type = course.type.trim().toUpperCase();
     if (isBlank(course.category)) course.category = TYPE_CODES[course.type];
   }
+  // A one-letter code in "category" (e.g. type "I", category "I") becomes the
+  // full name. The type wins when the two letters disagree.
+  if (isTypeCode(course.category)) course.category = TYPE_CODES[course.type];
 }
 
 /** Clean one value according to its field. */
