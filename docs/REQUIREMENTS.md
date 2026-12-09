@@ -1,0 +1,596 @@
+# Course Adder Helper – Requirements v2 (Structured)
+
+> Version 2 of the requirements, rewritten from `Requirements.md` (v1) to describe the app as built.
+> Each requirement has an ID, a statement and testable acceptance criteria.
+> **MUST** / **SHOULD** follow RFC 2119 meaning.
+> Section 9 lists open questions; anything not listed there is decided.
+
+## ID scheme
+
+| Prefix  | Area                        |
+| ------- | --------------------------- |
+| SC      | Scope                       |
+| NFR     | Non-functional requirements |
+| DM      | Data model                  |
+| BR      | Business rules              |
+| FR-UPL  | Upload                      |
+| FR-REG  | Registered courses table    |
+| FR-ADD  | Add-course form             |
+| FR-AC   | Autocomplete                |
+| FR-QUE  | Queue                       |
+| FR-MOD  | Edit modal                  |
+| FR-STAT | Statistics                  |
+| FR-UI   | General UI                  |
+| TST     | Testing baseline            |
+| OQ      | Open questions              |
+
+---
+
+## 1. Purpose and scope
+
+### SC-01 Purpose
+**Statement:** The app MUST help an OUSL student manage their registered courses: load them from a
+JSON file, edit them, add new courses, view statistics and GPA, and download the updated list.
+
+### SC-02 No backend
+**Statement:** The app MUST run entirely in the browser, with no backend and no user accounts.
+
+### SC-03 In-memory data
+**Statement:** Data MUST live in memory only. Downloading the JSON file is the only way to save;
+reloading the page clears all data.
+
+**Users:** a single student, using a desktop or mobile browser.
+
+---
+
+## 2. Glossary
+
+- **Registered list:** the student's courses, loaded from an upload and/or added through the queue.
+- **Queue:** new courses added through the form that are not registered yet.
+- **Predefined course list:** `data/courses-db.json`, a read-only catalogue used for suggestions and auto-fill.
+- **Gradable course:** a course that can count towards GPA (see BR-06).
+- **Real GPA:** GPA over gradable courses with `is-gpa-included = Yes`.
+- **Overall GPA:** GPA over all gradable courses.
+- **Converted course:** a course mapped to a new course after a syllabus change; it has a converted level and/or converted credit.
+- **Critical fields:** `course-code`, `name`, `level`, `credit`, `status`.
+
+---
+
+## 3. Non-functional requirements
+
+### NFR-01 Technology
+**Statement:** Plain HTML, CSS and JavaScript ES modules. No framework, no build step, no runtime dependencies.
+
+**Acceptance criteria:**
+- There is no bundler config and no npm runtime dependency.
+- `index.html` loads `js/main.js` with `type="module"`.
+
+### NFR-02 Served over HTTP
+**Statement:** The app MUST be served over HTTP (e.g. `python3 -m http.server 8000`).
+
+**Acceptance criteria:**
+- When opened via `file://`, a visible banner explains how to serve it.
+
+### NFR-03 Calm, responsive UI
+**Statement:** The interface MUST be calm (soft colours, plenty of spacing) and responsive.
+
+**Acceptance criteria:**
+- Usable on narrow (mobile) screens.
+- Wide tables scroll horizontally inside their card instead of breaking the layout.
+
+### NFR-04 Keyboard accessibility
+**Statement:** The app MUST be usable with the keyboard.
+
+**Acceptance criteria:**
+- The upload zone works with Enter and Space.
+- Autocomplete works with ↑, ↓, Enter and Esc.
+- Esc closes the edit modal.
+- Tabs, the progress bar and toasts have ARIA roles.
+
+### NFR-05 Safe rendering
+**Statement:** All text from files or user input MUST be HTML-escaped before it is rendered.
+
+**Acceptance criteria:**
+- A course name containing an HTML image tag with an onerror script is shown as literal text.
+- No script from uploaded data ever runs.
+
+### NFR-06 Code organisation
+**Statement:**
+- Pure logic lives in `js/core/` (no DOM) and UI modules in `js/ui/`.
+- A single store holds the state.
+- The UI is generated from the course schema.
+
+**Acceptance criteria:**
+- `js/core/*` can be imported in Node without a DOM.
+
+### NFR-07 Tests
+**Statement:** Tests MUST use Node's built-in test runner (Node 22+) with no npm dependencies. Browser
+tests drive headless Chromium.
+
+**Acceptance criteria:**
+- `npm test` runs the unit and browser tests.
+- Browser tests are skipped when no browser is found.
+
+### NFR-08 Works without the course list
+**Statement:** If the predefined course list can't be loaded, the app MUST keep working without suggestions.
+
+**Acceptance criteria:**
+- A warning toast appears.
+- Upload, editing and statistics still work.
+
+---
+
+## 4. Data model
+
+### DM-01 Course fields
+
+| Key                | Label            | Type   | Allowed values                     | In tables |
+| ------------------ | ---------------- | ------ | ---------------------------------- | --------- |
+| `course-code`      | Course Code      | string | 3 letters + 4 digits, e.g. EEX3345 | yes       |
+| `name`             | Course Name      | string | free text                          | yes       |
+| `level`            | Level            | number | 3, 4, 5, 6                         | yes       |
+| `type`             | Type             | string | one-letter type code (DM-02)       | yes       |
+| `category`         | Category         | string | category name (DM-02)              | yes       |
+| `credit`           | Credit           | number | 1–6                                | yes       |
+| `semester`         | Semester         | number | 1–8                                | yes       |
+| `status`           | Status           | string | Ongoing, Completed, Drop           | yes       |
+| `duration`         | Duration         | string | 1 Semester, 2 Semester             | yes       |
+| `grade`            | Grade            | string | grades in DM-03                    | yes       |
+| `year-taken`       | Year Taken       | number | e.g. 2024                          | yes       |
+| `is-gpa-included`  | GPA Included     | string | Yes, No                            | yes       |
+| `course-type`      | Course Type      | string | Compulsory, Elective               | yes       |
+| `converted-level`  | Converted Level  | string | optional                           | hidden    |
+| `converted-credit` | Converted Credit | string | optional                           | hidden    |
+
+**Acceptance criteria:**
+- Course codes are stored in upper case.
+- Empty values are stored as `''`.
+- Numeric fields are exported as JSON numbers.
+- Unknown extra keys in uploaded data are kept and exported unchanged.
+- A value outside the allowed list is kept and shown as an extra option; it is never dropped.
+
+### DM-02 Type codes
+
+**Type** is always the one-letter code; **Category** is always the full name.
+
+| Type | Category             |
+| ---- | -------------------- |
+| X    | Engineering          |
+| Y    | Engineering Projects |
+| Z    | Mathematics          |
+| I    | Industrial           |
+| M    | Management           |
+| J    | General              |
+| W    | Industrial Placement |
+| E    | English              |
+| R    | Research             |
+
+### DM-03 Grades and Grade Point Values (OUSL)
+
+| Mark (Z%) | Grade | GPV |
+| --------- | ----- | --- |
+| 85–100    | A+    | 4.0 |
+| 75–84     | A     | 4.0 |
+| 70–74     | A-    | 3.7 |
+| 63–69     | B+    | 3.3 |
+| 55–62     | B     | 3.0 |
+| 50–54     | B-    | 2.7 |
+| 45–49     | C+    | 2.3 |
+| 40–44     | C     | 2.0 |
+| 35–39     | C-    | 1.7 |
+| 30–34     | D+    | 1.3 |
+| 20–29     | D     | 1.0 |
+| 0–19      | E     | 0.0 |
+
+Grades are entered directly; the marks are for reference only.
+
+### DM-04 Predefined course list
+**Statement:** `data/courses-db.json` is an array of course objects using the DM-01 keys (without status, grade or year).
+
+**Acceptance criteria:**
+- Course codes are unique.
+- Each `category` matches its `type` code.
+
+### DM-05 Upload file formats
+**Statement:** An upload can be:
+- an array of courses: `[ {...} ]`
+- a single course object: `{ ... }`
+- a wrapper object: `{ "courses": [ ... ] }`
+
+**Acceptance criteria:**
+- Files saved with a UTF-8 BOM are accepted.
+- Non-object entries are ignored.
+- Invalid JSON, or a file without course objects, shows an error toast and leaves the current data untouched.
+
+---
+
+## 5. Business rules
+
+### BR-01 Course-code rule
+**Statement:** In a code like `EEX3345`:
+- character 3 (index 2) is the **type** (X)
+- character 4 (index 3) is the **level** (3)
+- character 5 (index 4) is the **credit** (3)
+
+Level 5 or 6 gives a default of GPA Included = Yes; level 3 or 4 gives No.
+
+**Acceptance criteria:**
+- Typing `EEX5362` fills type X, category Engineering, level 5, credit 3, GPA Included Yes.
+- Codes that are not 3 letters followed by 4 digits fill nothing.
+- Digits outside the allowed ranges are not filled.
+
+### BR-02 The stored GPA flag decides
+**Statement:** The stored `is-gpa-included` value is what Real GPA uses, whether it came from the upload,
+the predefined list or a manual edit. BR-01 only suggests a default when a code is typed.
+
+**Acceptance criteria:**
+- A level-4 course with flag Yes counts towards Real GPA.
+- Changing a course's level does not change its flag.
+
+### BR-03 Normalisation on load
+**Statement:** Uploads and the predefined list are cleaned up when loaded.
+
+**Acceptance criteria:**
+- `Course Code`, `courseCode` and `code` become `course-code`.
+- `Year Taken` and `year` become `year-taken`; `is_gpa_included` becomes `is-gpa-included`.
+- When two spellings of a key are present, the first non-empty value wins.
+- `"3"` becomes `3` in numeric fields.
+- Fixed choices are matched ignoring case: `completed` becomes `Completed`.
+- Grades:
+  - `a` → `A`
+  - `A⁺` → `A+`
+  - `B⁻`, `B–`, `B—` or `B−` → `B-`
+  - `-` → empty
+  - unknown grades are kept as written
+- `true` / `false` become `Yes` / `No`.
+- Course codes are upper-cased.
+
+### BR-04 Type/Category repair
+**Acceptance criteria:**
+- Swapped values (`type: "Industrial"`, `category: "I"`) are swapped back.
+- A category name given as the type is turned into its code, and the category is filled in.
+- A type code with no category gets its category filled in.
+
+### BR-05 Unique course codes
+**Statement:** A course code (ignoring case) appears only once across the registered list and the queue.
+
+**Acceptance criteria:**
+- The add form rejects a code that already exists in either list.
+- Register All skips a queued course whose code is already registered (BR-08).
+
+### BR-06 Gradable course
+**Statement:** A course is gradable when all of these are true:
+- its status is not `Drop`
+- its grade is one of the DM-03 grades
+- its credit is a number greater than 0
+
+**Acceptance criteria:**
+- Otherwise the reason is `dropped`, `no grade`, `unknown grade "X"` or `no credit`.
+- When there are several reasons, they are joined with commas.
+
+### BR-07 GPA formula
+**Statement:** GPA = Σ(GPVᵢ × CRᵢ) / Σ(CRᵢ), over gradable courses.
+- **Real GPA:** gradable courses with flag Yes.
+- **Overall GPA:** all gradable courses.
+
+**Acceptance criteria:**
+- Shown with 2 decimals.
+- Shown as `–` when no course qualifies.
+- `converted-credit` is not used.
+
+### BR-08 Register All
+**Statement:** Register All moves queued courses into the registered list, except courses whose code is
+already registered; those stay in the queue.
+
+**Acceptance criteria:**
+- A toast reports "N course(s) registered".
+- A warning lists the codes that were skipped.
+
+### BR-09 Row highlighting
+**Statement:** A row is highlighted as:
+- *missing* when any critical field is empty
+- *converted* when a converted level or credit is set
+
+**Acceptance criteria:**
+- The highlight updates immediately after an inline edit.
+
+### BR-10 Type → Category sync
+**Statement:** Selecting a type code anywhere (form, modal, table) sets the matching category.
+
+**Acceptance criteria:**
+- Changing a table row's type from X to I changes its category to Industrial.
+
+### BR-11 Converted values
+**Statement:** Converted level and credit are stored, editable and highlighted, but not used in any
+calculation (GPA, credits, statistics).
+
+**Acceptance criteria:**
+- Setting converted credit to 6 on a 3-credit course does not change any total.
+
+---
+
+## 6. Functional requirements
+
+### 6.1 Upload & registered courses (tab 1)
+
+#### FR-UPL-01 Upload a file
+**Statement:** Upload a JSON file by clicking the upload zone, using the keyboard on it, or dragging a file onto it.
+
+**Acceptance criteria:**
+- The file is parsed (DM-05) and normalised (BR-03, BR-04).
+- A success toast shows how many courses were loaded.
+
+#### FR-UPL-02 Confirm before replacing
+**Acceptance criteria:**
+- If registered courses exist, the user is asked before they are replaced.
+- Cancelling keeps the current data.
+
+#### FR-UPL-03 Re-upload the same file
+**Acceptance criteria:**
+- Choosing the same file a second time triggers a new upload.
+
+#### FR-REG-01 Registered table
+**Statement:** Show the registered courses in a table with all non-hidden fields.
+
+**Acceptance criteria:**
+- Header badges show the course count, the number missing critical fields, and the number converted.
+- When empty, the table suggests uploading or registering courses.
+
+#### FR-REG-02 Inline editing
+**Statement:** Every visible cell can be edited in place; changes update the data immediately.
+
+**Acceptance criteria:**
+- The input keeps focus while typing (the table does not re-render).
+- Statistics update.
+
+#### FR-REG-03 Row actions
+**Acceptance criteria:**
+- **Edit** opens the edit modal (FR-MOD-01).
+- **Delete** asks for confirmation, removes the course and shows a toast.
+
+#### FR-REG-04 Download
+**Statement:** Download the registered list as `registered-courses-YYYY-MM-DD.json` (pretty-printed).
+
+**Acceptance criteria:**
+- The button is disabled when the list is empty.
+- If the queue is not empty, a warning says those courses are not included.
+
+### 6.2 Add courses (tab 2)
+
+#### FR-ADD-01 Form fields
+**Statement:** The form shows every DM-01 field.
+
+**Acceptance criteria:**
+- Converted level and credit sit behind a "Show Hidden Fields" toggle.
+- The toggle's label and `aria-expanded` reflect its state.
+
+#### FR-ADD-02 Required fields
+**Acceptance criteria:**
+- Submitting without Course Code or Course Name shows a warning and adds nothing.
+
+#### FR-ADD-03 Auto-fill from the code
+**Statement:** Typing a code fills fields using BR-01.
+
+**Acceptance criteria:**
+- A field the user has edited is never overwritten.
+- Auto-filled fields keep updating as the code changes.
+
+#### FR-AC-01 Code autocomplete
+**Acceptance criteria:**
+- Suggestions are predefined courses whose code contains the typed text (case-insensitive).
+- Each suggestion shows the code and name.
+- At most 10 suggestions.
+
+#### FR-AC-02 Name autocomplete
+**Acceptance criteria:**
+- After 2+ characters, suggestions are courses whose name contains the text.
+- Each suggestion shows the name and code.
+- At most 10 suggestions.
+
+#### FR-AC-03 Choosing a suggestion
+**Acceptance criteria:**
+- A suggestion can be chosen with the mouse, or with ↑/↓ and Enter.
+- Choosing one fills the form from the predefined course.
+- Status, grade and year already typed by the user are kept.
+- Esc or leaving the field closes the list.
+
+#### FR-ADD-04 Add to queue
+**Acceptance criteria:**
+- A duplicate code is rejected with an error (BR-05).
+- A code not in the predefined list asks for confirmation, and is added if confirmed.
+- After adding, the form clears and focus returns to Course Code.
+
+### 6.3 Queue (tab 2)
+
+#### FR-QUE-01 Queue table
+**Statement:** Queued courses appear immediately in an editable table that behaves like FR-REG-02 and FR-REG-03.
+
+**Acceptance criteria:**
+- The header shows the queue count.
+- When empty, the table suggests using the form.
+
+#### FR-QUE-02 Live queue statistics
+**Acceptance criteria:**
+- Chips: total courses, total credits, number compulsory, number elective.
+- Breakdowns of courses and credits by category, by level and by course type.
+- A message is shown when the queue is empty.
+
+#### FR-QUE-03 Register All to Main
+**Acceptance criteria:**
+- Follows BR-08.
+- Disabled when the queue is empty.
+- Registered courses appear in tab 1 and in the statistics.
+
+#### FR-QUE-04 Clear Queue
+**Acceptance criteria:**
+- Asks for confirmation.
+- Disabled when the queue is empty.
+
+### 6.4 Edit modal
+
+#### FR-MOD-01 Edit all fields
+**Statement:** A modal edits all fields of a course, including the hidden ones.
+
+**Acceptance criteria:**
+- The title is "Edit: " followed by the course code and name (e.g. "Edit: EEX3345 Data Science").
+- Save applies all changes at once and shows a toast.
+- Cancel, ✕, Esc or a click on the backdrop closes it without saving.
+
+### 6.5 Statistics (tab 3), registered courses only
+
+#### FR-STAT-01 Empty state
+**Acceptance criteria:**
+- With no registered courses, a message prompts the user to upload, and no tables are shown.
+
+#### FR-STAT-02 Credit progress bar
+**Statement:** Completed and ongoing credits are shown against an editable target (default 125).
+
+**Acceptance criteria:**
+- The text reads "C completed + O ongoing = T / target (R remaining)".
+- A blank target, or one ≤ 0, uses 125.
+- The segments never exceed 100%.
+
+#### FR-STAT-03 Summary cards
+**Acceptance criteria:**
+- Cards: total courses, completed, ongoing, dropped, completed credits, ongoing credits, GPA-included credits.
+
+#### FR-STAT-04 Real and Overall GPA
+**Acceptance criteria:**
+- Real and Overall GPA follow BR-07.
+- The formula and the GPV list are shown.
+- "Excluded from GPA (n)" lists each excluded course with its reason (BR-06).
+
+#### FR-STAT-05 to FR-STAT-14 Statistics tables
+
+| ID         | Table                     | Columns                                 | Order / notes         |
+| ---------- | ------------------------- | --------------------------------------- | --------------------- |
+| FR-STAT-05 | Status summary            | Status, Courses, Credits                | –                     |
+| FR-STAT-06 | Current (ongoing) courses | Course, Level, Sem, Credits, Type, Cat. | ongoing only          |
+| FR-STAT-07 | By category               | Category, Total, Credits, Courses       | by type code          |
+| FR-STAT-08 | By level                  | Level, Total, Credits, Courses          | numeric               |
+| FR-STAT-09 | By grade                  | Grade, Total, Courses                   | A+ → E, then ungraded |
+| FR-STAT-10 | By course type            | Course Type, Total, Courses             | Compulsory / Elective |
+| FR-STAT-11 | GPA inclusion             | GPA Included, Total, Courses            | Yes / No / Unknown    |
+| FR-STAT-12 | Empty / missing props     | Course, checked fields, Missing         | see criteria below    |
+| FR-STAT-13 | Courses in a given year   | Course, Year, Sem, Credits, Status      | year selector         |
+| FR-STAT-14 | Property inventory        | Property, Used in (n / total), Unique   | see criteria below    |
+
+**Acceptance criteria:**
+- **Category column (FR-STAT-07):** shows the code badge and the category name.
+- **FR-STAT-12:**
+  - Lists only courses with an empty level, type, credit, semester, duration, category, year-taken, course-code, grade or status.
+  - The Missing column names the empty fields.
+  - "No missing properties" is shown when nothing is missing.
+- **FR-STAT-13:**
+  - The selector offers "All Years" plus each distinct year, sorted.
+  - The selection is kept when data changes.
+- **FR-STAT-14:**
+  - One row per visible field except name.
+  - Unique values are sorted; the first 8 are shown, then "…".
+
+#### FR-STAT-15 Course names on hover
+**Acceptance criteria:**
+- In every list of courses, hovering a code shows the full name.
+
+#### FR-STAT-16 Automatic refresh
+**Acceptance criteria:**
+- Any change to the registered list refreshes the statistics.
+- Editing a grade inline updates the GPA without a reload.
+
+### 6.6 General UI
+
+#### FR-UI-01 Tabs
+**Acceptance criteria:**
+- Three tabs: Upload & Registered, Add Courses, Statistics.
+- The active tab has `aria-selected="true"`.
+
+#### FR-UI-02 Toasts
+**Acceptance criteria:**
+- Success, warning and error toasts disappear after about 3 seconds.
+- Error toasts use `role="alert"`.
+
+---
+
+## 7. Acceptance baseline (tests)
+
+### TST-01 Commands
+- `npm test` runs all tests.
+- `npm run test:unit` runs the logic tests.
+- `npm run test:e2e` runs the browser tests.
+
+### TST-02 Fixture results
+`test/fixtures/registered-courses.json` (9 courses) MUST give:
+
+| Measure          | Expected |
+| ---------------- | -------- |
+| Completed credit | 18       |
+| Ongoing credit   | 9        |
+| Real GPA         | 3.67     |
+| Overall GPA      | 3.60     |
+
+### TST-03 Regression tests
+Every bug fix comes with a test that fails without the fix.
+
+---
+
+## 8. Out of scope
+
+- Backend, accounts, sync between devices.
+- Persistence beyond the downloaded file.
+- Using converted values in calculations (see OQ-01).
+
+---
+
+## 9. Open questions
+
+### OQ-01 Converted values
+**Question:** How should converted level and credit affect GPA, credits and statistics after a syllabus
+change? This is planned for a future feature.
+
+**Current behaviour:** BR-11 (stored and highlighted only).
+
+### OQ-02 Course-list GPA flags
+**Question:** Some predefined courses' GPA flags differ from BR-01 (e.g. level-4 courses marked Yes,
+EEW5611 at level 5 marked No).
+
+**Current behaviour:** BR-02 (the stored flag wins); a `todo` test reports them for review.
+
+---
+
+## 10. Traceability (v1 → v2)
+
+| v1 requirement (Requirements.md)           | v2 IDs                       |
+| ------------------------------------------ | ---------------------------- |
+| Simple web page, no backend                | SC-01, SC-02, NFR-01         |
+| Calm and responsive interface              | NFR-03                       |
+| Predefined course database (JSON)          | DM-04, FR-AC-01 to FR-AC-03  |
+| Uploaded registered JSON → array           | DM-05, FR-UPL-01             |
+| Registered courses shown in a table        | FR-REG-01                    |
+| Edit values in table, array updated        | FR-REG-02                    |
+| Form to add courses; code + name required  | FR-ADD-01, FR-ADD-02         |
+| New courses table below                    | FR-QUE-01                    |
+| Search predefined DB by code / name        | FR-AC-01, FR-AC-02, FR-AC-03 |
+| Course not in DB can still be added        | FR-ADD-04                    |
+| Inserted courses shown live, editable      | FR-QUE-01                    |
+| Register button adds to registered list    | FR-QUE-03, BR-08             |
+| Download updated JSON                      | FR-REG-04                    |
+| Course attributes list                     | DM-01                        |
+| Hidden converted level / credit, highlight | DM-01, BR-09, BR-11          |
+| All attributes in add form                 | FR-ADD-01                    |
+| Auto-extract from code; level 5–6 in GPA   | BR-01, BR-02, FR-ADD-03      |
+| Delete course from both tables             | FR-REG-03, FR-QUE-01         |
+| Separate button to edit all values         | FR-MOD-01                    |
+| Property inventory                         | FR-STAT-14                   |
+| Empty or missing properties                | FR-STAT-12                   |
+| Current (ongoing) courses                  | FR-STAT-06                   |
+| Status summary / summary                   | FR-STAT-03, FR-STAT-05       |
+| By category                                | FR-STAT-07                   |
+| By level                                   | FR-STAT-08                   |
+| Courses taken in a specific year           | FR-STAT-13                   |
+| By grade                                   | FR-STAT-09                   |
+| By course type                             | FR-STAT-10                   |
+| Is included in GPA                         | FR-STAT-11                   |
+| Credit progress bar, editable total (125)  | FR-STAT-02                   |
+| Real / Overall GPA, excluded courses shown | FR-STAT-04, BR-06, BR-07     |
+| Type code table                            | DM-02 (adds R = Research)    |
+| Grade / GPV table and GPA formula          | DM-03, BR-07                 |
