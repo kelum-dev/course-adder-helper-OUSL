@@ -35,6 +35,10 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
   originals. A lower converted credit leaves `virtual-credit`, counted in total credits (`sumTotalCredits`)
   but never in the GPA or the category/level breakdowns (statistics tab and queue). Data-quality reports use
   the stored values.
+- Yearly credits 8–38 (`YEARLY_CREDIT_LIMITS`, `js/core/yearly-credits.js`) are a warning, never a block:
+  `confirm()` on Add to Queue (maximum only) and on Register All (minimum and maximum), per `year-taken`.
+  Counts the actual `credit` only (no converted or virtual credits; an exception to the `effectiveCourse` rule).
+  The add form's Year Taken defaults to the current year; courses without a year are not counted.
 
 ## Testing conventions
 

@@ -6,6 +6,7 @@ import { COURSE_FIELDS } from '../core/config.js';
 import { deriveFromCode, isBlank, normalizeCourse, suggestGpaIncluded } from '../core/course.js';
 import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
+import { yearlyCreditIssues, yearlyCreditWarning } from '../core/yearly-credits.js';
 import { $, escHtml } from '../utils/dom.js';
 import { attachAutocomplete } from './autocomplete.js';
 import { linkTypeToCategory, readFormValues, renderFormGroup } from './field-controls.js';
@@ -104,6 +105,12 @@ function submit() {
     return;
   }
 
+  // Only the maximum here: a year's first courses are always below the minimum.
+  // The minimum is checked when the queue is registered.
+  const registeredAndQueued = Object.values(store.SOURCES).flatMap(store.getCourses);
+  const issues = yearlyCreditIssues(registeredAndQueued, [course], { checkMin: false });
+  if (issues.length > 0 && !confirm(yearlyCreditWarning(issues, 'Add it to the queue'))) return;
+
   store.addToQueue(course);
   clearForm();
   control('course-code').focus();
@@ -142,9 +149,16 @@ function initAutocomplete() {
   });
 }
 
+/**
+ * Default values of the add form. The value becomes the input's default, so
+ * the form's reset (Clear, and after each add) restores it. Year Taken starts
+ * at the current year, so new courses count in the yearly credit warning.
+ */
+const defaultValue = key => (key === 'year-taken' ? new Date().getFullYear() : '');
+
 export function initAddForm() {
   $('addFields').innerHTML = COURSE_FIELDS.map(field => {
-    if (!AUTOCOMPLETE_KEYS.has(field.key)) return renderFormGroup(field, '', ID_PREFIX);
+    if (!AUTOCOMPLETE_KEYS.has(field.key)) return renderFormGroup(field, defaultValue(field.key), ID_PREFIX);
     const dropId = field.key === 'name' ? 'dropName' : 'dropCode';
     return renderFormGroup(field, '', ID_PREFIX, {
       groupClass: 'autocomplete-wrap',

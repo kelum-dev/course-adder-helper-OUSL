@@ -5,6 +5,7 @@
 import { TYPE_CODES } from '../core/config.js';
 import { effectiveCourse } from '../core/conversion.js';
 import * as store from '../core/store.js';
+import { yearlyCreditIssues, yearlyCreditWarning } from '../core/yearly-credits.js';
 import { groupBy, naturalCompare, sumCredits, sumTotalCredits } from '../utils/collections.js';
 import { $, escHtml } from '../utils/dom.js';
 import { createCourseTable } from './course-table.js';
@@ -65,6 +66,19 @@ function renderHeader() {
   $('btnClearQueue').disabled = count === 0;
 }
 
+/**
+ * Warn (8–38 credits per year) before registering. Queued courses whose code
+ * is already registered stay in the queue, so they are not counted.
+ * @returns {boolean} true to go ahead
+ */
+function confirmYearlyCredits() {
+  const registered = store.getCourses(store.SOURCES.REGISTERED);
+  const adding = store.getCourses(store.SOURCES.QUEUE)
+    .filter(c => store.findExisting(c['course-code'])?.source !== store.SOURCES.REGISTERED);
+  const issues = yearlyCreditIssues(registered, adding);
+  return issues.length === 0 || confirm(yearlyCreditWarning(issues, 'Register'));
+}
+
 export function initQueueView() {
   createCourseTable({
     source: store.SOURCES.QUEUE,
@@ -74,6 +88,7 @@ export function initQueueView() {
   });
 
   $('btnRegisterAll').addEventListener('click', () => {
+    if (!confirmYearlyCredits()) return;
     const { added, skipped } = store.registerQueue();
     if (added > 0) showToast(`${added} course(s) registered`, 'success');
     if (skipped.length > 0) {

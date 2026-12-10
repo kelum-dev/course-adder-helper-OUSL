@@ -65,6 +65,7 @@ Course Adder Helper/
 │   │   ├── course.js          Normalisation, code parsing, validation helpers
 │   │   ├── gpa.js             GPA calculation and exclusion rules
 │   │   ├── conversion.js      Converted courses: effective values, virtual credits
+│   │   ├── yearly-credits.js  Credits per year and the 8–38 yearly credit warning
 │   │   ├── table-view.js      Search, filter and sort of the registered table (returns row indices)
 │   │   └── store.js           Application state + change notifications
 │   ├── services/
@@ -307,17 +308,21 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - *GPA Included* is suggested from the level and course type (`suggestGpaIncluded`) whenever the code, level or course type changes, until you pick it yourself. Picking a suggestion (by code or by name) also applies the rule after the form is filled, since `courses-db.json` leaves `is-gpa-included` blank; a value you chose before picking is kept, and a flag set in the course list would be copied as an exception.
 - Choosing *Yes* for a level-3 course (or picking a level-3 course flagged Yes) shows one warning; the course can still be added.
 - Choosing a type fills in the category.
+- *Year Taken* starts at the current year, and Clear or adding a course puts it back, so new courses count in the yearly credit warning. You can change it before adding.
 - *Show Hidden Fields* reveals the converted fields. Typing a *Converted Course Code* fills the converted name, type, level and credit from the predefined list, or from the code rule when the course isn't in the list. The original fields are not touched, and values you chose yourself are kept.
 - **On submit:**
   1. Course code and name are required.
   2. A code already in the registered list or the queue is rejected.
   3. A code that isn't in the predefined list asks for confirmation.
-  4. The course is added to the queue, the form clears and focus returns to the code field.
+  4. If the course would take its year (`year-taken`) **above 38 credits**, counting registered and queued courses, a pop-up warns and you can add it anyway or cancel. The minimum isn't checked here, since a year's first courses are always below it.
+  5. The course is added to the queue, the form clears and focus returns to the code field.
 
 **Queue**
 - The same editable table as the registered list.
 - **Live stats:** total courses, total credits, compulsory and elective counts, plus breakdowns by category, level and course type. Converted values apply here too (see 7.1): total credits include virtual credits, but the breakdowns show converted credits only.
 - **Register All** moves courses into the registered list. A course whose code is already registered (for example after editing its code, or uploading a new file) is **skipped and stays in the queue**, and a warning lists it.
+- **Yearly credit warning:** before registering, each year of the queued courses is checked against the recommended **8–38 credits per year** (`YEARLY_CREDIT_LIMITS`). If a year would be below 8 or above 38, one pop-up lists those years and their credits; *OK* registers anyway, *Cancel* registers nothing. It is a warning, not a rule.
+  - Counted: registered and queued courses with the same `year-taken`, using each course's actual `credit`; converted and virtual credits are ignored here. Dropped courses and courses without a year (possible in uploaded files or when the add form's year is cleared) are not counted, and only the years of the queued courses are checked.
 - **Clear Queue** empties the queue after a confirmation.
 
 ### 6.3 Edit modal (`edit-modal.js`)
@@ -445,6 +450,7 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 | `demo-data.test.js` | `demo-courses.json`: clean and valid values, real courses from the course list, GPA rules, feature coverage, expected statistics |
 | `table-view.test.js` | search, filters, "(empty)", problems only, sort order (numbers, grades, text, empty last, stable) |
 | `conversion.test.js` | effective values, virtual credits (lower, equal, higher, 0, blank or non-numeric converted credit), GPA flag unchanged by a converted level, totals and GPA weighting |
+| `yearly-credits.test.js` | the 8–38 limits, credits per year (fixture, dropped and yearless courses, actual credit only: converted and virtual credits ignored), above/below/at the limits, only the added years, the warning text |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
@@ -457,7 +463,7 @@ code, for someone to review. It does not fail the run.
 ### 9.2 Browser tests (`test/e2e/`)
 
 - `harness.js` serves the project over a local `node:http` server, launches headless Chromium, and drives it over the Chrome DevTools Protocol (built-in `WebSocket`). `confirm()` and downloads are stubbed so the tests can control and inspect them.
-- `app.test.js` covers the initial state, uploading, the demo dataset, table editing, search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue, the edit modal, statistics, what-if GPA, converted courses and virtual credits, and untrusted file content.
+- `app.test.js` covers the initial state, uploading, the demo dataset, table editing, search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue (including the yearly credit warnings), the edit modal, statistics, what-if GPA, converted courses and virtual credits, and untrusted file content.
 - The browser is found from `CHROME_PATH`, or from `chromium-browser`, `chromium` or `google-chrome` on the PATH. If none is found, the browser tests are **skipped**.
 
 ### 9.3 Fixture
@@ -478,6 +484,7 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 | Add a type code | `TYPE_CODES` |
 | Change grade points | `GRADE_POINTS` (best grade first, since grade tables follow this order) |
 | Change the default credit target | `DEFAULT_TARGET_CREDITS` |
+| Change the yearly credit warning limits | `YEARLY_CREDIT_LIMITS` in `config.js` (logic: `yearly-credits.js`) |
 | Change the demo dataset | `data/demo-courses.json`, then update the expected values in `test/unit/demo-data.test.js` and the "demo dataset" browser tests |
 | Change GPA inclusion rules | `gpa.js` (gradability, `countsForRealGpa`, `isLevel3MarkedForGpa`); the add-form default: `suggestGpaIncluded` in `course.js` |
 | Add a filter to the registered table | `FILTER_KEYS` (and `SEARCH_KEYS`) in `table-view.js` |
