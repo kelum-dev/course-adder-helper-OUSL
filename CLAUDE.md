@@ -35,6 +35,9 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
   originals. A lower converted credit leaves `virtual-credit`, counted in total credits (`sumTotalCredits`)
   but never in the GPA or the category/level breakdowns (statistics tab and queue). Data-quality reports use
   the stored values.
+- Status values (`STATUS` in config.js): Not Started (add-form default), In Progress, Pending, Eligible, Repeat,
+  Passed. Every status except Passed counts as In Progress (`IN_PROGRESS_STATUSES`) and appears in the what-if GPA.
+  Status never excludes a course from the GPA. There is no Drop status.
 - Yearly credits 8–38 (`YEARLY_CREDIT_LIMITS`, `js/core/yearly-credits.js`) are a warning, never a block:
   `confirm()` on Add to Queue (maximum only) and on Register All (minimum and maximum), per `year-taken`.
   Counts the actual `credit` only (no converted or virtual credits; an exception to the `effectiveCourse` rule).
@@ -44,7 +47,7 @@ Expected result: all tests pass, plus 1 `todo` (the courses-db code-rule check, 
 
 - Unit tests are in `test/unit/*.test.js`; browser tests in `test/e2e/app.test.js` use `harness.js` (`page.run(fn, ...args)`).
 - E2E suites for the Add tab must switch to that tab first; hidden panels can't receive focus.
-- `test/fixtures/registered-courses.json` has hand-checked results: 18 completed + 9 ongoing credits, Real GPA 3.67, Overall GPA 3.60.
+- `test/fixtures/registered-courses.json` has hand-checked results: 18 passed + 13 in progress credits (incl. 1 Eligible), Real GPA 3.67, Overall GPA 3.60.
 - Converted courses: unit tests in `test/unit/conversion.test.js`; browser tests in the
   "converted courses (BR-11, BR-12)" group, which builds data with `convert({ CODE: { ...fields } })`.
 - When fixing a bug, add a test that fails without the fix.

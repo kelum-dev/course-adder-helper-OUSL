@@ -27,7 +27,7 @@ export function coerceFieldValue(key, value) {
 
 /**
  * Match a fixed-choice value to its option regardless of case/spacing,
- * e.g. "completed" → "Completed", "1 semester" → "1 Semester".
+ * e.g. "passed" → "Passed", "1 semester" → "1 Semester".
  * Values that match no option are returned unchanged.
  */
 function canonicalOption(key, value) {

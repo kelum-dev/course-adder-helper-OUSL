@@ -1,16 +1,16 @@
 /**
  * "What-if GPA" card on the Statistics tab: pick an expected grade for each
- * ongoing course and see the projected Real and Overall GPA. Expected grades
+ * course not yet passed and see the projected Real and Overall GPA. Expected grades
  * are kept only in memory for the projection; the courses are never changed.
  */
 import { GRADES } from '../core/config.js';
-import { countsForRealGpa, formatGPA, projectGPA, whatIfKey } from '../core/gpa.js';
+import { countsForRealGpa, formatGPA, isWhatIfCourse, projectGPA, whatIfKey } from '../core/gpa.js';
 import { courseLabel } from '../core/course.js';
 import { $, cell, escHtml } from '../utils/dom.js';
 
 /** whatIfKey → expected grade. Survives re-renders, so edits elsewhere keep the user's choices. */
 const expected = new Map();
-let ongoing = [];      // effective ongoing courses shown in the table
+let open = [];         // effective courses not yet passed, shown in the table
 let allCourses = [];   // effective registered courses
 
 function gradeSelect(course) {
@@ -35,7 +35,7 @@ const delta = (now, then) => {
 
 function renderResults() {
   const { current, projected } = projectGPA(allCourses, expected);
-  const chosen = ongoing.filter(c => expected.has(whatIfKey(c))).length;
+  const chosen = open.filter(c => expected.has(whatIfKey(c))).length;
   const box = (label, now, then, cls = '') => `
     <div class="gpa-box ${cls}" data-whatif-result="${label}">
       <div class="gpa-val">${formatGPA(then)}</div>
@@ -45,7 +45,7 @@ function renderResults() {
   $('whatIfResults').innerHTML = `
     ${box('Real', current.real, projected.real)}
     ${box('Overall', current.overall, projected.overall, 'accent')}
-    <p class="whatif-note text-muted">${chosen} of ${ongoing.length} ongoing course(s) have an expected grade.
+    <p class="whatif-note text-muted">${chosen} of ${open.length} course(s) not yet passed have an expected grade.
       Expected grades are only used here: they are not saved and are not in the download.</p>`;
   $('btnWhatIfClear').disabled = chosen === 0;
 }
@@ -53,16 +53,16 @@ function renderResults() {
 /** Re-render the card from the effective registered courses. */
 export function renderWhatIf(courses) {
   allCourses = courses;
-  ongoing = courses.filter(c => c.status === 'Ongoing' && whatIfKey(c));
-  $('whatIfEmpty').hidden = ongoing.length > 0;
-  $('whatIfBody').hidden = ongoing.length === 0;
-  $('whatIfActions').hidden = ongoing.length === 0;
-  if (ongoing.length === 0) return;
+  open = courses.filter(isWhatIfCourse);
+  $('whatIfEmpty').hidden = open.length > 0;
+  $('whatIfBody').hidden = open.length === 0;
+  $('whatIfActions').hidden = open.length === 0;
+  if (open.length === 0) return;
 
   $('whatIfTable').innerHTML = `
-    <thead><tr><th>Ongoing course</th><th>Credits</th><th>Counts in</th><th>Expected grade</th></tr></thead>
-    <tbody>${ongoing.map(c => `<tr>
-      <td>${escHtml(courseLabel(c))}</td><td>${cell(c.credit)}</td><td>${inRealGpa(c)}</td><td>${gradeSelect(c)}</td>
+    <thead><tr><th>Course</th><th>Status</th><th>Credits</th><th>Counts in</th><th>Expected grade</th></tr></thead>
+    <tbody>${open.map(c => `<tr>
+      <td>${escHtml(courseLabel(c))}</td><td>${cell(c.status)}</td><td>${cell(c.credit)}</td><td>${inRealGpa(c)}</td><td>${gradeSelect(c)}</td>
     </tr>`).join('')}</tbody>`;
   renderResults();
 }
@@ -78,7 +78,7 @@ export function initWhatIf() {
   });
   $('whatIfFillAll').addEventListener('change', e => {
     if (!e.target.value) return;
-    for (const c of ongoing) expected.set(whatIfKey(c), e.target.value);
+    for (const c of open) expected.set(whatIfKey(c), e.target.value);
     e.target.value = '';
     renderWhatIf(allCourses);
   });

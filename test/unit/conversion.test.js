@@ -6,7 +6,7 @@ import { sumCredits, sumTotalCredits } from '../../js/utils/collections.js';
 
 const base = {
   'course-code': 'EEX4373', name: 'Data Science', level: 4, type: 'X', category: 'Engineering',
-  credit: 3, status: 'Completed', grade: 'A', 'is-gpa-included': 'Yes',
+  credit: 3, status: 'Passed', grade: 'A', 'is-gpa-included': 'Yes',
 };
 
 describe('virtualCredit', () => {
@@ -68,7 +68,7 @@ describe('effectiveCourse', () => {
 
   test('code, name, status and grade are kept from the original course', () => {
     const e = effectiveCourse({ ...base, 'converted-course-code': 'EEI6273', 'converted-name': 'New' });
-    assert.deepEqual([e['course-code'], e.name, e.status, e.grade], ['EEX4373', 'Data Science', 'Completed', 'A']);
+    assert.deepEqual([e['course-code'], e.name, e.status, e.grade], ['EEX4373', 'Data Science', 'Passed', 'A']);
   });
 
   test('does not modify the stored course', () => {

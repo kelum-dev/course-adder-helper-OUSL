@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { FIELD_BY_KEY } from '../../js/core/config.js';
+import { FIELD_BY_KEY, IN_PROGRESS_STATUSES, STATUS } from '../../js/core/config.js';
 import { effectiveCourse } from '../../js/core/conversion.js';
 import { hasConversion, isMissingCritical, normalizeCourse, suggestGpaIncluded } from '../../js/core/course.js';
 import { calculateGPA, countsForRealGpa, isLevel3MarkedForGpa } from '../../js/core/gpa.js';
@@ -16,6 +16,7 @@ const courses = stored.map(effectiveCourse);
 const predefined = new Map(read('../../data/courses-db.json').map(normalizeCourse).map(c => [c['course-code'], c]));
 const allowed = key => FIELD_BY_KEY[key].options.map(o => (typeof o === 'object' ? o.value : o));
 const byStatus = status => courses.filter(c => c.status === status);
+const STATUS_VALUES = Object.values(STATUS);
 
 describe('demo-courses.json', () => {
   test('is a list of 27 course objects with unique codes', () => {
@@ -57,7 +58,7 @@ describe('demo-courses.json', () => {
   });
 
   test('shows off the main features', () => {
-    assert.ok(byStatus('Completed').length && byStatus('Ongoing').length && byStatus('Drop').length, 'every status');
+    assert.deepEqual(STATUS_VALUES.filter(s => byStatus(s).length === 0), [], 'every status');
     assert.deepEqual(stored.filter(hasConversion).map(c => c['course-code']), ['EEX3373', 'EEY4189'], 'converted courses');
     assert.deepEqual(stored.filter(isMissingCritical).map(c => c['course-code']), ['EEI5364'], 'one row with a problem');
     assert.ok(stored.some(c => c['course-type'] === 'Elective'), 'an elective');
@@ -66,8 +67,8 @@ describe('demo-courses.json', () => {
   });
 
   test('gives the expected statistics', () => {
-    assert.equal(sumTotalCredits(byStatus('Completed')), 62);
-    assert.equal(sumTotalCredits(byStatus('Ongoing')), 14);
+    assert.equal(sumTotalCredits(byStatus('Passed')), 62);
+    assert.equal(sumTotalCredits(courses.filter(c => IN_PROGRESS_STATUSES.includes(c.status))), 18);
     assert.equal(sumVirtualCredits(courses), 1, 'EEX3373 converted from 4 to 3 credits');
     assert.equal(sumCredits(courses.filter(countsForRealGpa)), 40);
     assert.equal(calculateGPA(courses.filter(countsForRealGpa)).toFixed(2), '3.32');

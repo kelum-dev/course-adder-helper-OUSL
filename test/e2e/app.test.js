@@ -97,11 +97,11 @@ describe('Course Adder Helper (browser)', { skip }, () => {
 
     test('accepts other key spellings and reversed type/category', async () => {
       const s = await page.run(async t => {
-        await t.upload([{ 'Course Code': 'agm3263', 'Course Name': 'Comm', Level: 3, Type: 'Management', Category: 'M', 'Year Taken': 2022, Status: 'Completed' }]);
+        await t.upload([{ 'Course Code': 'agm3263', 'Course Name': 'Comm', Level: 3, Type: 'Management', Category: 'M', 'Year Taken': 2022, Status: 'Passed' }]);
         const row = t.dataRows('registeredTable')[0];
         return ['course-code', 'name', 'level', 'type', 'category', 'year-taken', 'status'].map(k => t.cellValue(row, k));
       });
-      assert.deepEqual(s, ['AGM3263', 'Comm', '3', 'M', 'Management', '2022', 'Completed']);
+      assert.deepEqual(s, ['AGM3263', 'Comm', '3', 'M', 'Management', '2022', 'Passed']);
     });
 
     test('a one-letter category is shown and saved as the full name', async () => {
@@ -119,12 +119,12 @@ describe('Course Adder Helper (browser)', { skip }, () => {
 
     test('lower-case status values are recognised', async () => {
       const s = await page.run(async t => {
-        await t.upload([{ code: 'A1', name: 'x', level: 3, credit: 3, status: 'completed', grade: 'A' }]);
+        await t.upload([{ code: 'A1', name: 'x', level: 3, credit: 3, status: 'passed', grade: 'A' }]);
         t.tab('stats');
         return { cell: t.cellValue(t.dataRows('registeredTable')[0], 'status'), progress: t.$('progressText').textContent };
       });
-      assert.equal(s.cell, 'Completed');
-      assert.match(s.progress, /^3 completed/);
+      assert.equal(s.cell, 'Passed');
+      assert.match(s.progress, /^3 passed/);
     });
 
     test('accepts a single object and a { courses: [...] } wrapper', async () => {
@@ -194,12 +194,12 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         t.select(egap.querySelector('[data-key=level]'), '3');
         const fixed = { missing: egap.classList.contains('hl-missing'), badge: t.$('missingCount').textContent };
         const first = t.dataRows('registeredTable')[0];
-        t.select(first.querySelector('[data-key=status]'), 'Ongoing');
+        t.select(first.querySelector('[data-key=status]'), 'In Progress');
         return { fixed, progress: t.$('progressText').textContent, sameRow: t.dataRows('registeredTable')[0] === first };
       }, FIXTURE);
       assert.equal(s.fixed.missing, false);
       assert.match(s.fixed.badge, /\b0 missing/);
-      assert.match(s.progress, /^16 completed \+ 11 ongoing/);
+      assert.match(s.progress, /^16 passed \+ 15 in progress/);
       assert.equal(s.sameRow, true, 'inline edits must not re-render (and lose focus of) the table');
     });
 
@@ -293,7 +293,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s.toasts, ['success:Loaded 27 courses from the demo dataset'], 'no warnings for the demo data');
       assert.deepEqual(s.badges, ['27', '⚠️ 1 missing fields', '🔄 2 converted']);
       assert.equal(s.download, true);
-      assert.equal(s.progress, '62 completed + 14 ongoing = 76 / 125 (49 remaining), incl. 1 virtual');
+      assert.equal(s.progress, '62 passed + 18 in progress = 80 / 125 (45 remaining), incl. 1 virtual');
       assert.deepEqual(s.gpa, ['3.32', '3.38']);
       assert.equal(s.virtual, '1');
       assert.equal(s.gpaCredits, '40');
@@ -380,7 +380,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         const out = {};
         t.type('regSearch', 'eei');
         out.search = codes();
-        t.select(document.querySelector(f('status')), 'Ongoing');
+        t.select(document.querySelector(f('status')), 'In Progress');
         out.searchAndStatus = codes();
         out.count = t.$('regShowing').textContent;
         out.clearEnabled = !t.$('regClearFilters').disabled;
@@ -460,7 +460,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         const f = key => `#regToolbar [data-filter="${key}"]`;
         await t.upload(data);
         t.type('regSearch', 'eei');
-        t.select(document.querySelector(f('status')), 'Completed');
+        t.select(document.querySelector(f('status')), 'Passed');
         document.querySelector('#registeredTable [data-sort="name"]').click();
         __t.confirmAnswer = true;
         await t.upload(data);
@@ -498,13 +498,13 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     test('a chosen value stays selected after no course has it any more', async () => {
       const s = await page.run(async t => {
         await t.upload([
-          { code: 'A1', name: 'One', level: 3, credit: 3, status: 'Drop' },
-          { code: 'A2', name: 'Two', level: 3, credit: 3, status: 'Completed' },
+          { code: 'A1', name: 'One', level: 3, credit: 3, status: 'Eligible' },
+          { code: 'A2', name: 'Two', level: 3, credit: 3, status: 'Passed' },
         ]);
         const status = document.querySelector('#regToolbar [data-filter="status"]');
-        t.select(status, 'Drop');
+        t.select(status, 'Eligible');
         t.dataRows('registeredTable')[0].querySelector('[data-action=edit]').click();
-        t.select('edit-status', 'Completed');
+        t.select('edit-status', 'Passed');
         t.$('editForm').requestSubmit();
         return {
           value: status.value,
@@ -515,7 +515,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         };
       });
       assert.deepEqual(s, {
-        value: 'Drop', active: true, options: ['', 'Completed', 'Drop'],
+        value: 'Eligible', active: true, options: ['', 'Passed', 'Eligible'],
         empty: 'No courses match the current search and filters.', count: 'Showing 0 of 2',
       });
     });
@@ -540,7 +540,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
 
     test('the toolbar follows list changes: registering from the queue and deleting all', async () => {
       const s = await page.run(async t => {
-        await t.upload([{ code: 'EEI4346', name: 'Web', type: 'I', level: 4, credit: 3, status: 'Completed' }]);
+        await t.upload([{ code: 'EEI4346', name: 'Web', type: 'I', level: 4, credit: 3, status: 'Passed' }]);
         t.type('regSearch', 'eex');
         const before = t.$('regShowing').textContent;
         t.tab('add');
@@ -899,7 +899,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
 
     test('adds a valid course to the queue and clears the form', async () => {
       const s = await page.run(async t => {
-        await t.submitAdd({ 'course-code': 'eei4361', name: 'User Experience Engineering', status: 'Ongoing', 'year-taken': '2026' });
+        await t.submitAdd({ 'course-code': 'eei4361', name: 'User Experience Engineering', status: 'In Progress', 'year-taken': '2026' });
         const row = t.dataRows('queueTable')[0];
         return {
           rows: t.dataRows('queueTable').length,
@@ -1000,6 +1000,24 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       });
       const year = String(new Date().getFullYear());
       assert.deepEqual(s, { initial: year, queued: year, afterAdd: year, afterClear: year });
+    });
+
+    test('Status defaults to Not Started, also after adding and after Clear; the options are the new statuses', async () => {
+      const s = await page.run(async t => {
+        const initial = t.$('add-status').value;
+        const options = [...t.$('add-status').options].map(o => o.value);
+        await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX' });
+        const queued = t.cellValue(t.dataRows('queueTable')[0], 'status');
+        const afterAdd = t.$('add-status').value;
+        t.select('add-status', 'Passed');
+        document.querySelector('#addCourseForm [type=reset]').click();
+        return { initial, options, queued, afterAdd, afterClear: t.$('add-status').value };
+      });
+      assert.deepEqual(s, {
+        initial: 'Not Started',
+        options: ['', 'Not Started', 'In Progress', 'Pending', 'Eligible', 'Repeat', 'Passed'],
+        queued: 'Not Started', afterAdd: 'Not Started', afterClear: 'Not Started',
+      });
     });
 
     test('Register All warns for courses added without changing Year Taken (current year below 8)', async () => {
@@ -1119,8 +1137,8 @@ describe('Course Adder Helper (browser)', { skip }, () => {
 
     test('Register All warns about a year below 8 credits, and the user may continue', async () => {
       const s = await page.run(async (t, data) => {
-        await t.upload(data); // 2026 already has 9 credits; 2025 has 3 (+4 dropped)
-        await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX', credit: '3', 'year-taken': '2025' });
+        await t.upload(data); // 2026 already has 9 credits; 2027 has none
+        await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX', credit: '3', 'year-taken': '2027' });
         await t.submitAdd({ 'course-code': 'EEI4360', name: 'DS', credit: '3', 'year-taken': '2026' });
         __t.confirmAnswer = false;
         t.$('btnRegisterAll').click();
@@ -1132,7 +1150,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s.cancelled, { reg: 9, queue: 2 });
       assert.equal(s.reg, 11);
       assert.equal(s.asked.length, 2);
-      assert.match(s.asked[0], /2025: 6 credits, below the minimum of 8/);
+      assert.match(s.asked[0], /2027: 3 credits, below the minimum of 8/);
       assert.doesNotMatch(s.asked[0], /2026/, '2026 has 12 credits, within the limits');
     });
 
@@ -1222,18 +1240,18 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         await t.upload(data); t.tab('stats');
         return {
           text: t.$('progressText').textContent,
-          completedWidth: t.$('progCompleted').style.width,
-          ongoingWidth: t.$('progOngoing').style.width,
+          passedWidth: t.$('progPassed').style.width,
+          inProgressWidth: t.$('progInProgress').style.width,
           cards: [...t.$('summaryStats').children].map(c => [c.querySelector('.stat-lbl').textContent, c.querySelector('.stat-val').textContent]),
         };
       }, FIXTURE);
-      // Completed: 2+3+3+3+3+4 = 18 · Ongoing: 6+3 = 9
-      assert.equal(s.text, '18 completed + 9 ongoing = 27 / 125 (98 remaining)');
-      assert.equal(parseFloat(s.completedWidth), 14.4); // 18 / 125
-      assert.equal(parseFloat(s.ongoingWidth), 7.2);    //  9 / 125
+      // Passed: 2+3+3+3+3+4 = 18 · In Progress: 6+3 (In Progress) + 4 (Eligible) = 13
+      assert.equal(s.text, '18 passed + 13 in progress = 31 / 125 (94 remaining)');
+      assert.equal(parseFloat(s.passedWidth), 14.4);     // 18 / 125
+      assert.equal(parseFloat(s.inProgressWidth), 10.4); // 13 / 125
       assert.deepEqual(Object.fromEntries(s.cards), {
-        'Total Courses': '9', Completed: '6', Ongoing: '2', Dropped: '1',
-        'Completed Credits': '18', 'Ongoing Credits': '9', 'GPA-Included Credits': '22', 'Virtual Credits': '0',
+        'Total Courses': '9', Passed: '6', 'In Progress': '3',
+        'Passed Credits': '18', 'In Progress Credits': '13', 'GPA-Included Credits': '22', 'Virtual Credits': '0',
       });
     });
 
@@ -1261,15 +1279,15 @@ describe('Course Adder Helper (browser)', { skip }, () => {
           year: [yearRow.cells[0].textContent, yearRow.cells[3].textContent],
         };
       }, data);
-      // Completed credits stay 18 (2 converted + 1 virtual), but only 2 count in the GPA.
-      assert.equal(s.text, '18 completed + 9 ongoing = 27 / 125 (98 remaining), incl. 1 virtual');
-      assert.equal(s.cards['Completed Credits'], '18');
+      // Passed credits stay 18 (2 converted + 1 virtual), but only 2 count in the GPA.
+      assert.equal(s.text, '18 passed + 13 in progress = 31 / 125 (94 remaining), incl. 1 virtual');
+      assert.equal(s.cards['Passed Credits'], '18');
       assert.equal(s.cards['GPA-Included Credits'], '21');
       assert.equal(s.cards['Virtual Credits'], '1');
       assert.match(s.virtualTitle, /not in the GPA/);
       // Real: (3.7×3 + 3.3×3 + 4×2) / 8 = 29 / 8 = 3.625 · Overall: (50.4 − 12 + 8) / 13 = 3.569
       assert.deepEqual(s.gpa, ['3.63', '3.57']);
-      assert.deepEqual(s.status[0], ['Completed', '6', '18']);
+      assert.deepEqual(s.status[0], ['Passed', '6', '18']);
       // Category uses the converted type: X disappears, I gains 2 credits (not the virtual one).
       assert.deepEqual(s.category, ['E English', 'I Industrial', 'M Management', 'W Industrial Placement', 'Z Mathematics']);
       assert.deepEqual(s.categoryCredits, ['4', '14', '2', '6', '4']);
@@ -1283,13 +1301,13 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         await t.upload(data); t.tab('stats');
         const read = v => { t.type('totalCreditsTarget', v); return t.$('progressText').textContent.split(' = ')[1]; };
         return { t30: read('30'), t20: read('20'), zero: read('0'), negative: read('-10'), empty: read(''),
-          overWidth: (read('20'), [t.$('progCompleted').style.width, t.$('progOngoing').style.width]) };
+          overWidth: (read('20'), [t.$('progPassed').style.width, t.$('progInProgress').style.width]) };
       }, FIXTURE);
-      assert.equal(s.t30, '27 / 30 (3 remaining)');
-      assert.equal(s.t20, '27 / 20 (0 remaining)');
-      assert.equal(s.zero, '27 / 125 (98 remaining)');
-      assert.equal(s.negative, '27 / 125 (98 remaining)');
-      assert.equal(s.empty, '27 / 125 (98 remaining)');
+      assert.equal(s.t30, '31 / 30 (0 remaining)');
+      assert.equal(s.t20, '31 / 20 (0 remaining)');
+      assert.equal(s.zero, '31 / 125 (94 remaining)');
+      assert.equal(s.negative, '31 / 125 (94 remaining)');
+      assert.equal(s.empty, '31 / 125 (94 remaining)');
       assert.deepEqual(s.overWidth, ['90%', '10%'], 'bar never exceeds 100%');
     });
 
@@ -1305,20 +1323,20 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       // Overall adds B- 2.7×2 + A 4×3 = 50.4 / 14 = 3.60
       assert.deepEqual(s.gpa, ['3.67', '3.60']);
       assert.deepEqual(s.excluded, [
-        'MHZ5375 Discrete Mathematics – dropped',
+        'MHZ5375 Discrete Mathematics – no grade',
         'EEW5611 Industrial Training – Software – no grade',
         'EEI6366 Big data Technologies & Distributed Systems – no grade',
         'EGAP English for General Academic Purposes – no grade',
       ]);
     });
 
-    test('status, ongoing, category, level, grade, course-type and GPA tables', async () => {
+    test('status, in progress, category, level, grade, course-type and GPA tables', async () => {
       const s = await page.run(async (t, data) => {
         await t.upload(data); t.tab('stats');
         const col = (id, i = 0) => t.rows(id).map(r => r.cells[i].textContent.trim());
         return {
           status: t.tableText('statusTable'),
-          ongoing: col('ongoingTable'),
+          inProgress: t.tableText('inProgressTable').map(r => r.slice(0, 2)),
           category: col('categoryTable'),
           categoryCredits: col('categoryTable', 2),
           level: col('levelTable'),
@@ -1328,8 +1346,12 @@ describe('Course Adder Helper (browser)', { skip }, () => {
           gpaInc: t.tableText('gpaIncTable').map(r => r.slice(0, 2)),
         };
       }, FIXTURE);
-      assert.deepEqual(s.status, [['Completed', '6', '18'], ['Drop', '1', '4'], ['Ongoing', '2', '9']]);
-      assert.deepEqual(s.ongoing, ['EEW5611 Industrial Training – Software', 'EEI6366 Big data Technologies & Distributed Systems']);
+      assert.deepEqual(s.status, [['Passed', '6', '18'], ['Eligible', '1', '4'], ['In Progress', '2', '9']]);
+      assert.deepEqual(s.inProgress, [
+        ['MHZ5375 Discrete Mathematics', 'Eligible'],
+        ['EEW5611 Industrial Training – Software', 'In Progress'],
+        ['EEI6366 Big data Technologies & Distributed Systems', 'In Progress'],
+      ]);
       assert.deepEqual(s.category, ['E English', 'I Industrial', 'M Management', 'W Industrial Placement', 'X Engineering', 'Z Mathematics']);
       assert.deepEqual(s.categoryCredits, ['4', '12', '2', '6', '3', '4']);
       assert.deepEqual(s.level, ['3', '4', '5', '6', 'Unknown']);
@@ -1381,7 +1403,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     test('a non-text type value does not break the statistics', async () => {
       await page.run(async t => {
         await t.upload([
-          { code: 'A1', name: 'x', type: 7, 'course-type': 1, level: 3, credit: 3, status: 'Completed' },
+          { code: 'A1', name: 'x', type: 7, 'course-type': 1, level: 3, credit: 3, status: 'Passed' },
           { code: 'B1', type: 'I' }, { code: 'C1', type: 9 }, { code: 'D1', type: 'M' }, { code: 'E1', type: true },
         ]);
         t.tab('stats');
@@ -1407,23 +1429,24 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     // EEW5611 marked not GPA-included, so it can only move the Overall GPA.
     const DATA = FIXTURE.map(c => (c['course-code'] === 'EEW5611' ? { ...c, 'is-gpa-included': 'No' } : c));
 
-    test('lists the ongoing courses and starts at the current GPA', async () => {
+    test('lists every course not yet passed and starts at the current GPA', async () => {
       const s = await page.run(async (t, data, readSrc) => {
         await t.upload(data);
         t.tab('stats');
         return {
-          rows: t.tableText('whatIfTable').map(r => r.slice(0, 3)),
+          rows: t.tableText('whatIfTable').map(r => r.slice(0, 4)),
           empty: !t.$('whatIfEmpty').hidden,
           ...eval(readSrc)(t),
         };
       }, DATA, read.toString());
       assert.deepEqual(s.rows, [
-        ['EEW5611 Industrial Training – Software', '6', 'Overall only'],
-        ['EEI6366 Big data Technologies & Distributed Systems', '3', '✅ Real + Overall'],
+        ['MHZ5375 Discrete Mathematics', 'Eligible', '4', '✅ Real + Overall'],
+        ['EEW5611 Industrial Training – Software', 'In Progress', '6', 'Overall only'],
+        ['EEI6366 Big data Technologies & Distributed Systems', 'In Progress', '3', '✅ Real + Overall'],
       ]);
       assert.equal(s.empty, false);
       assert.deepEqual(s.results, [['3.67', 'now 3.67 ±0.00'], ['3.60', 'now 3.60 ±0.00']]);
-      assert.match(s.note, /^0 of 2 ongoing course\(s\) have an expected grade/);
+      assert.match(s.note, /^0 of 3 course\(s\) not yet passed have an expected grade/);
       assert.equal(s.clear, false);
     });
 
@@ -1440,7 +1463,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         const saved = (await t.lastDownload()).data;
         return {
           one, both,
-          savedGrades: saved.filter(c => c.status === 'Ongoing').map(c => c.grade),
+          savedGrades: saved.filter(c => c.status === 'In Progress').map(c => c.grade),
           gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
         };
       }, DATA, read.toString());
@@ -1448,7 +1471,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.deepEqual(s.one.results, [['3.75', 'now 3.67 +0.08'], ['3.67', 'now 3.60 +0.07']]);
       // EEW5611 (not GPA-included) only moves the Overall GPA: (62.4 + 3×6) / 23 = 3.50
       assert.deepEqual(s.both.results, [['3.75', 'now 3.67 +0.08'], ['3.50', 'now 3.60 −0.10']]);
-      assert.match(s.both.note, /^2 of 2/);
+      assert.match(s.both.note, /^2 of 3/);
       assert.equal(s.both.focusKept, true, 'choosing a grade does not rebuild the table');
       assert.deepEqual(s.savedGrades, ['', ''], 'expected grades are not saved');
       assert.deepEqual(s.gpa, ['3.67', '3.60'], 'the GPA overview is unchanged');
@@ -1464,16 +1487,16 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         const cleared = { ...eval(readSrc)(t), values: [...t.$('whatIfTable').querySelectorAll('select')].map(e => e.value) };
         return { all, cleared };
       }, FIXTURE, read.toString());
-      assert.deepEqual(s.all.values, ['A+', 'A+']);
+      assert.deepEqual(s.all.values, ['A+', 'A+', 'A+']);
       assert.equal(s.all.fill, '');
-      // Both ongoing courses GPA-included in the fixture: Real (33 + 4×3 + 4×6) / 18 = 3.83 · Overall (50.4 + 36) / 23 = 3.76
-      assert.deepEqual(s.all.results.map(r => r[0]), ['3.83', '3.76']);
-      assert.deepEqual(s.cleared.values, ['', '']);
+      // All three GPA-included in the fixture: Real (33 + 4×4 + 4×6 + 4×3) / 22 = 3.86 · Overall (50.4 + 52) / 27 = 3.79
+      assert.deepEqual(s.all.results.map(r => r[0]), ['3.86', '3.79']);
+      assert.deepEqual(s.cleared.values, ['', '', '']);
       assert.deepEqual(s.cleared.results.map(r => r[0]), ['3.67', '3.60']);
       assert.equal(s.cleared.clear, false);
     });
 
-    test('choices survive other edits, and follow courses that start or stop being ongoing', async () => {
+    test('choices survive other edits, and follow courses that become Passed or not', async () => {
       const s = await page.run(async (t, data) => {
         await t.upload(data);
         t.tab('stats');
@@ -1481,23 +1504,24 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         // Edit another course in the registered table: the choice stays.
         t.select(t.dataRows('registeredTable')[0].querySelector('[data-key=grade]'), 'A');
         const kept = t.$('whatIfTable').querySelector('[data-whatif="EEI6366"]').value;
-        // EEI6366 completes: it leaves the what-if table.
-        t.select(t.dataRows('registeredTable')[6].querySelector('[data-key=status]'), 'Completed');
+        // EEI6366 is passed: it leaves the what-if table.
+        t.select(t.dataRows('registeredTable')[6].querySelector('[data-key=status]'), 'Passed');
         const codes = [...t.$('whatIfTable').querySelectorAll('[data-whatif]')].map(e => e.dataset.whatif);
-        // No ongoing courses left: the card says so.
-        t.select(t.dataRows('registeredTable')[5].querySelector('[data-key=status]'), 'Completed');
+        // Every course passed: the card says so.
+        t.select(t.dataRows('registeredTable')[5].querySelector('[data-key=status]'), 'Passed');
+        t.select(t.dataRows('registeredTable')[4].querySelector('[data-key=status]'), 'Passed');
         return {
           kept, codes,
           empty: !t.$('whatIfEmpty').hidden, body: t.$('whatIfBody').hidden, actions: t.$('whatIfActions').hidden,
         };
       }, FIXTURE);
-      assert.deepEqual(s, { kept: 'C', codes: ['EEW5611'], empty: true, body: true, actions: true });
+      assert.deepEqual(s, { kept: 'C', codes: ['MHZ5375', 'EEW5611'], empty: true, body: true, actions: true });
     });
 
     test('values from the file are escaped in the what-if table', async () => {
       const s = await page.run(async t => {
         const evil = '<img src=x onerror="window.__pwned=1">';
-        await t.upload([{ code: 'EEA5001"><img src=x>', name: evil, level: 5, credit: 3, status: 'Ongoing', 'is-gpa-included': 'Yes' }]);
+        await t.upload([{ code: 'EEA5001"><img src=x>', name: evil, level: 5, credit: 3, status: 'In Progress', 'is-gpa-included': 'Yes' }]);
         t.tab('stats');
         t.select(t.$('whatIfTable').querySelector('select'), 'A');
         return { pwned: !!window.__pwned, imgs: t.$('whatIfCard').querySelectorAll('img').length, real: t.$('whatIfResults').querySelector('.gpa-val').textContent };
@@ -1518,7 +1542,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
           .map(c => [c.querySelector('.stat-lbl').textContent, c.querySelector('.stat-val').textContent])),
         gpa: [...t.$('gpaRow').querySelectorAll('.gpa-val')].map(e => e.textContent),
         status: t.tableText('statusTable'),
-        ongoing: t.tableText('ongoingTable').map(r => [r[0], r[3]]),
+        inProgress: t.tableText('inProgressTable').map(r => [r[0], r[4]]),
         categoryCredits: Object.fromEntries(t.tableText('categoryTable').map(r => [r[0], r[2]])),
         levelCourses: Object.fromEntries(t.tableText('levelTable').map(r => [r[0], r.at(-1)])),
         gpaInc: t.tableText('gpaIncTable').map(r => r.slice(0, 2)),
@@ -1527,17 +1551,17 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       };
     };
 
-    test('virtual credits of ongoing courses count; dropped courses are left off the card and progress', async () => {
-      // EEI6366 (ongoing, 3 cr) → 1 cr: 2 virtual. MHZ5375 (dropped, 4 cr) → 2 cr: 2 virtual.
+    test('virtual credits of courses not yet passed count, Eligible included', async () => {
+      // EEI6366 (In Progress, 3 cr) → 1 cr: 2 virtual. MHZ5375 (Eligible, 4 cr) → 2 cr: 2 virtual.
       const data = convert({ EEI6366: { 'converted-credit': 1 }, MHZ5375: { 'converted-credit': 2 } });
       const s = await page.run(async (t, data, readSrc) => { await t.upload(data); return eval(readSrc)(t); },
         data, readStats.toString());
-      assert.equal(s.text, '18 completed + 9 ongoing = 27 / 125 (98 remaining), incl. 2 virtual');
-      assert.equal(s.cards['Ongoing Credits'], '9');
-      assert.equal(s.cards['Virtual Credits'], '2');
+      assert.equal(s.text, '18 passed + 13 in progress = 31 / 125 (94 remaining), incl. 4 virtual');
+      assert.equal(s.cards['In Progress Credits'], '13');
+      assert.equal(s.cards['Virtual Credits'], '4');
       assert.equal(s.cards['GPA-Included Credits'], '18', '22 − 2 − 2: virtual credits are not GPA credits');
-      assert.deepEqual(s.status, [['Completed', '6', '18'], ['Drop', '1', '4'], ['Ongoing', '2', '9']]);
-      assert.deepEqual(s.ongoing.find(r => r[0].startsWith('EEI6366')), [
+      assert.deepEqual(s.status, [['Passed', '6', '18'], ['Eligible', '1', '4'], ['In Progress', '2', '9']]);
+      assert.deepEqual(s.inProgress.find(r => r[0].startsWith('EEI6366')), [
         'EEI6366 Big data Technologies & Distributed Systems 🔄 converted', '1 (+2 virtual)']);
       assert.equal(s.categoryCredits['I Industrial'], '10', 'breakdowns use converted credits only');
       assert.equal(s.categoryCredits['Z Mathematics'], '2');
@@ -1548,7 +1572,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       const data = convert({ AGM3263: { 'converted-credit': 2 }, EEI3262: { 'converted-credit': 4 } });
       const s = await page.run(async (t, data, readSrc) => { await t.upload(data); return eval(readSrc)(t); },
         data, readStats.toString());
-      assert.equal(s.text, '19 completed + 9 ongoing = 28 / 125 (97 remaining)');
+      assert.equal(s.text, '19 passed + 13 in progress = 32 / 125 (93 remaining)');
       assert.equal(s.cards['Virtual Credits'], '0');
       // Overall: (50.4 − 4×3 + 4×4) / 15 = 54.4 / 15 = 3.63; Real unchanged (EEI3262 is not GPA-included).
       assert.deepEqual(s.gpa, ['3.67', '3.63']);
@@ -1597,7 +1621,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
           .find(c => c.querySelector('.stat-lbl').textContent === label).querySelector('.stat-val').textContent;
         const edited = {
           row: rows()[1].classList.contains('hl-converted'), badge: t.$('convertedCount').textContent,
-          virtual: card('Virtual Credits'), completed: card('Completed Credits'),
+          virtual: card('Virtual Credits'), passed: card('Passed Credits'),
         };
 
         // Clear it again.
@@ -1608,7 +1632,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         return { before, edited, cleared };
       }, data);
       assert.deepEqual(s.before, { agm: true, badge: '🔄 2 converted' });
-      assert.deepEqual(s.edited, { row: true, badge: '🔄 3 converted', virtual: '1', completed: '18' });
+      assert.deepEqual(s.edited, { row: true, badge: '🔄 3 converted', virtual: '1', passed: '18' });
       assert.deepEqual(s.cleared, { row: false, virtual: '0' });
     });
 
@@ -1635,8 +1659,8 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.equal(s.count, '2');
       assert.deepEqual(s.head, ['Course', 'Status', 'Converted Code', 'Converted Name', 'Type', 'Level', 'Credit', 'Virtual Credits']);
       assert.deepEqual(s.rows, [
-        ['AGM3263 Communication Skills', 'Completed', '–', 'Professional Communication', '–', '–', '–', '0'],
-        ['EEX4373 Data Science', 'Completed', 'EEI6273', 'Applied Data Science', 'X → I', '4 → 5', '3 → 2', '1'],
+        ['AGM3263 Communication Skills', 'Passed', '–', 'Professional Communication', '–', '–', '–', '0'],
+        ['EEX4373 Data Science', 'Passed', 'EEI6273', 'Applied Data Science', 'X → I', '4 → 5', '3 → 2', '1'],
       ]);
       assert.equal(s.typeTitle, 'Industrial');
     });
@@ -1693,7 +1717,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     test('converted fields in other spellings are normalised on upload (BR-03)', async () => {
       const s = await page.run(async t => {
         await t.upload([{
-          courseCode: 'EEX4373', name: 'Data Science', credit: 3, status: 'Completed',
+          courseCode: 'EEX4373', name: 'Data Science', credit: 3, status: 'Passed',
           convertedType: 'industrial', 'Converted Code': 'eei6273', 'Converted Course Name': 'Applied Data Science',
           convertedLevel: '6', convertedCredit: '2',
         }]);

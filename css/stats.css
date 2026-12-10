@@ -57,13 +57,13 @@
   font-size: .7rem; font-weight: 700; color: #fff;
   overflow: hidden;
 }
-.progress-seg.completed { background: var(--clr-success); }
-.progress-seg.ongoing   { background: var(--clr-accent); }
+.progress-seg.passed      { background: var(--clr-success); }
+.progress-seg.in-progress { background: var(--clr-accent); }
 .progress-legend { display: flex; gap: 1rem; margin-top: .5rem; flex-wrap: wrap; }
 .progress-legend span { display: flex; align-items: center; gap: .4rem; font-size: .78rem; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.dot.completed { background: var(--clr-success); }
-.dot.ongoing   { background: var(--clr-accent); }
+.dot.passed      { background: var(--clr-success); }
+.dot.in-progress { background: var(--clr-accent); }
 .dot.remaining { background: var(--clr-track); border: 1px solid var(--clr-border); }
 
 /* ── GPA ───────────────────────────────────────────── */

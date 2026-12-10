@@ -4,6 +4,20 @@ import {
   coerceFieldValue, courseLabel, deriveFromCode, hasConversion, isBlank,
   isMissingCritical, missingFields, normalizeCourse, normalizeKey, sameCode, suggestGpaIncluded,
 } from '../../js/core/course.js';
+import { DEFAULT_STATUS, FIELD_BY_KEY, IN_PROGRESS_STATUSES } from '../../js/core/config.js';
+
+describe('status values', () => {
+  test('are the six statuses; Completed, Ongoing and Drop are gone', () => {
+    assert.deepEqual(FIELD_BY_KEY.status.options,
+      ['Not Started', 'In Progress', 'Pending', 'Eligible', 'Repeat', 'Passed']);
+  });
+  test('a new course starts as Not Started', () => {
+    assert.equal(DEFAULT_STATUS, 'Not Started');
+  });
+  test('every status except Passed counts as In Progress', () => {
+    assert.deepEqual([...IN_PROGRESS_STATUSES], ['Not Started', 'In Progress', 'Pending', 'Eligible', 'Repeat']);
+  });
+});
 
 describe('isBlank', () => {
   test('treats undefined, null, empty and whitespace as blank', () => {
@@ -101,9 +115,10 @@ describe('normalizeCourse', () => {
 
   test('normalises the case of fixed-choice values', () => {
     const c = normalizeCourse({
-      status: 'completed', 'course-type': 'ELECTIVE', 'is-gpa-included': 'yes', duration: '1 semester',
+      status: 'in progress', 'course-type': 'ELECTIVE', 'is-gpa-included': 'yes', duration: '1 semester',
     });
-    assert.equal(c.status, 'Completed');
+    assert.equal(c.status, 'In Progress');
+    assert.equal(normalizeCourse({ status: 'NOT STARTED' }).status, 'Not Started');
     assert.equal(c['course-type'], 'Elective');
     assert.equal(c['is-gpa-included'], 'Yes');
     assert.equal(c.duration, '1 Semester');
@@ -167,7 +182,7 @@ describe('deriveFromCode', () => {
 });
 
 describe('validation helpers', () => {
-  const full = { 'course-code': 'A', name: 'n', level: 3, credit: 3, status: 'Completed' };
+  const full = { 'course-code': 'A', name: 'n', level: 3, credit: 3, status: 'Passed' };
 
   test('isMissingCritical', () => {
     assert.equal(isMissingCritical(full), false);

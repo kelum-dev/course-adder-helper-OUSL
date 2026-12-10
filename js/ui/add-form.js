@@ -2,7 +2,7 @@
  * "Add New Course" form. Generated from COURSE_FIELDS, with autocomplete
  * from the predefined course list and auto-fill from the course code.
  */
-import { COURSE_FIELDS } from '../core/config.js';
+import { COURSE_FIELDS, DEFAULT_STATUS } from '../core/config.js';
 import { deriveFromCode, isBlank, normalizeCourse, suggestGpaIncluded } from '../core/course.js';
 import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
@@ -152,9 +152,11 @@ function initAutocomplete() {
 /**
  * Default values of the add form. The value becomes the input's default, so
  * the form's reset (Clear, and after each add) restores it. Year Taken starts
- * at the current year, so new courses count in the yearly credit warning.
+ * at the current year, so new courses count in the yearly credit warning, and
+ * Status at "Not Started".
  */
-const defaultValue = key => (key === 'year-taken' ? new Date().getFullYear() : '');
+const FORM_DEFAULTS = { 'year-taken': () => new Date().getFullYear(), status: () => DEFAULT_STATUS };
+const defaultValue = key => FORM_DEFAULTS[key]?.() ?? '';
 
 export function initAddForm() {
   $('addFields').innerHTML = COURSE_FIELDS.map(field => {
