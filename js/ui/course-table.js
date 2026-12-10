@@ -1,7 +1,8 @@
 /**
  * Inline-editable course table, used for both the registered list and the
  * queue. Edits write straight into the store; rows are highlighted when
- * critical values are missing or any converted value is set.
+ * critical values are missing or any converted value is set. A lockable
+ * table starts with its fields disabled until setEditable(true).
  */
 import { TABLE_FIELDS, TYPE_CODES } from '../core/config.js';
 import { courseLabel, hasConversion, isMissingCritical } from '../core/course.js';
@@ -17,9 +18,9 @@ function applyHighlight(row, course) {
   row.classList.toggle('hl-converted', hasConversion(course));
 }
 
-function renderRow(course, index) {
+function renderRow(course, index, editable) {
   const cells = TABLE_FIELDS.map(field => {
-    const attrs = `data-key="${field.key}" aria-label="${escHtml(field.label)}"`;
+    const attrs = `data-key="${field.key}" aria-label="${escHtml(field.label)}"${editable ? '' : ' disabled'}`;
     return `<td>${renderControl(field, course[field.key], { attrs, compact: true })}</td>`;
   }).join('');
 
@@ -52,13 +53,15 @@ function headerCell(field, view) {
  * @param view        optional search/filter/sort state (see core/table-view.js); when given,
  *                    headers sort on click and only matching rows are shown
  * @param onRender    optional ({ shown, total }) => void, called after every render
- * @returns {{ render: () => void }}
+ * @param lockable    when true, inline fields start disabled (Edit and Delete still work)
+ * @returns {{ render: () => void, setEditable: (on: boolean) => void }}
  */
-export function createCourseTable({ source, table, emptyText, onEdit, view = null, onRender = () => {} }) {
+export function createCourseTable({ source, table, emptyText, onEdit, view = null, onRender = () => {}, lockable = false }) {
   table.innerHTML = '<thead><tr></tr></thead><tbody></tbody>';
   const headRow = table.tHead.rows[0];
   const tbody = table.tBodies[0];
   const columnCount = TABLE_FIELDS.length + 1;
+  let editable = !lockable;
 
   function renderHeader() {
     headRow.innerHTML = `${TABLE_FIELDS.map(f => headerCell(f, view)).join('')}<th>Actions</th>`;
@@ -74,7 +77,8 @@ export function createCourseTable({ source, table, emptyText, onEdit, view = nul
       tbody.innerHTML = `<tr><td colspan="${columnCount}" class="empty-cell">${escHtml(text)}</td></tr>`;
       return;
     }
-    tbody.innerHTML = indices.map(i => renderRow(courses[i], i)).join('');
+    table.classList.toggle('locked', !editable);
+    tbody.innerHTML = indices.map(i => renderRow(courses[i], i, editable)).join('');
     [...tbody.rows].forEach((row, n) => applyHighlight(row, courses[indices[n]]));
   }
 
@@ -93,7 +97,7 @@ export function createCourseTable({ source, table, emptyText, onEdit, view = nul
   // Inline edits (selects also fire "input").
   tbody.addEventListener('input', e => {
     const control = e.target.closest('[data-key]');
-    if (!control) return;
+    if (!control || !editable) return;
     const row = control.closest('tr');
     const index = Number(row.dataset.index);
     store.updateField(source, index, control.dataset.key, control.value);
@@ -133,5 +137,12 @@ export function createCourseTable({ source, table, emptyText, onEdit, view = nul
   });
 
   render();
-  return { render };
+  return {
+    render,
+    /** Turn inline editing of the fields on or off. */
+    setEditable(on) {
+      editable = Boolean(on);
+      render();
+    },
+  };
 }

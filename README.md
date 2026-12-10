@@ -79,9 +79,9 @@ js/
     file-io.js             Reading uploads, fetching JSON, downloading files
   ui/                      One module per part of the page
     field-controls.js      Builds inputs/selects from the schema
-    course-table.js        Inline-editable table (registered + queue)
+    course-table.js        Inline-editable table (registered, locked by default + queue)
     registered-view.js     Upload zone, demo data, registered table, download
-    table-toolbar.js       Search box, filters, "Problems only" above the registered table
+    table-toolbar.js       Search box, filters, "Problems only", "Allow editing" above the registered table
     add-form.js            Add-course form, auto-fill from code
     autocomplete.js        Suggestion dropdown with keyboard support
     queue-view.js          Queue table, live queue statistics, register/clear

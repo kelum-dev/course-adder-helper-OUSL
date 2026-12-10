@@ -94,6 +94,8 @@ const PAGE_HELPERS = `
     tableText(tableId) { return this.rows(tableId).map(r => [...r.cells].map(c => c.textContent.trim())); },
     toasts() { return [...$('toastContainer').children].map(e => ({ text: e.textContent, type: e.className.replace('toast', '').replace('leaving', '').trim() })); },
     lastToast() { return this.toasts().at(-1); },
+    /** Tick "Allow editing" so the registered table's fields can be edited inline. */
+    allowEditing() { if (!$('regAllowEdit').checked) $('regAllowEdit').click(); },
     tab(name) { document.querySelector('[data-tab="tab-' + name + '"]').click(); },
     async submitAdd(fields = {}) {
       for (const [key, value] of Object.entries(fields)) {

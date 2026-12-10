@@ -180,6 +180,15 @@ td input:focus, td select:focus {
   box-shadow: var(--focus-ring);
 }
 td select { cursor: pointer; }
+/* Locked table (registered courses until "Allow editing" is ticked): fields read as plain text. */
+td input:disabled, td select:disabled {
+  opacity: 1;
+  cursor: default;
+  appearance: none;
+  -webkit-appearance: none;
+  color: var(--clr-text);
+  -webkit-text-fill-color: var(--clr-text);
+}
 
 .empty-state { text-align: center; padding: 3rem 1rem; color: var(--clr-muted); }
 .empty-state .empty-icon { font-size: 3rem; margin-bottom: .5rem; }
