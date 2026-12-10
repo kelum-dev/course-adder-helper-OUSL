@@ -11,6 +11,25 @@ export const DEFAULT_TARGET_CREDITS = 125;
 /** Recommended credits per academic year (`year-taken`). Outside it the app warns; it doesn't block. */
 export const YEARLY_CREDIT_LIMITS = Object.freeze({ min: 8, max: 38 });
 
+/** Course status values. */
+export const STATUS = Object.freeze({
+  NOT_STARTED: 'Not Started',
+  IN_PROGRESS: 'In Progress',
+  PENDING: 'Pending',
+  ELIGIBLE: 'Eligible',
+  REPEAT: 'Repeat',
+  PASSED: 'Passed',
+});
+
+/** Status of a new course in the add form. */
+export const DEFAULT_STATUS = STATUS.NOT_STARTED;
+
+/**
+ * Statuses counted as "In Progress" in the credit progress and statistics:
+ * every status except Passed.
+ */
+export const IN_PROGRESS_STATUSES = Object.freeze(Object.values(STATUS).filter(s => s !== STATUS.PASSED));
+
 /** Course type code (3rd character of the course code) → category name. */
 export const TYPE_CODES = Object.freeze({
   X: 'Engineering',
@@ -55,7 +74,7 @@ export const COURSE_FIELDS = [
   { key: 'category',         label: 'Category',         control: 'select', options: Object.values(TYPE_CODES) },
   { key: 'credit',           label: 'Credit',           control: 'select', options: range(1, 6), numeric: true },
   { key: 'semester',         label: 'Semester',         control: 'select', options: range(1, 8), numeric: true },
-  { key: 'status',           label: 'Status',           control: 'select', options: ['Ongoing', 'Completed', 'Drop'] },
+  { key: 'status',           label: 'Status',           control: 'select', options: Object.values(STATUS) },
   { key: 'duration',         label: 'Duration',         control: 'select', options: ['1 Semester', '2 Semester'] },
   { key: 'grade',            label: 'Grade',            control: 'select', options: GRADES },
   { key: 'year-taken',       label: 'Year Taken',       control: 'number', placeholder: 'e.g. 2024', numeric: true },

@@ -43,7 +43,7 @@ describe('matchesSearch', () => {
 
 describe('matchesFilters', () => {
   test('numbers and text compare as text, ignoring case', () => {
-    assert.equal(matchesFilters({ level: 5, status: 'Completed' }, { level: '5', status: 'completed' }), true);
+    assert.equal(matchesFilters({ level: 5, status: 'Passed' }, { level: '5', status: 'passed' }), true);
     assert.equal(matchesFilters({ level: 5 }, { level: '6' }), false);
   });
   test('every active filter must match (AND)', () => {
@@ -55,7 +55,7 @@ describe('matchesFilters', () => {
     assert.equal(matchesFilters({ grade: 'A' }, { grade: BLANK }), false);
   });
   test('stored values with extra spaces still match', () => {
-    assert.equal(matchesFilters({ status: ' Completed ' }, { status: 'Completed' }), true);
+    assert.equal(matchesFilters({ status: ' Passed ' }, { status: 'Passed' }), true);
   });
   test('a non-empty filter never matches an empty value', () => {
     assert.equal(matchesFilters({ level: '' }, { level: '3' }), false);
@@ -68,7 +68,7 @@ describe('matchesFilters', () => {
 describe('filterOptions', () => {
   test('lists distinct values in natural order and reports empty values', () => {
     assert.deepEqual(filterOptions(FIXTURE, 'level'), { values: ['3', '4', '5', '6'], hasBlank: true });
-    assert.deepEqual(filterOptions(FIXTURE, 'status'), { values: ['Completed', 'Drop', 'Ongoing'], hasBlank: false });
+    assert.deepEqual(filterOptions(FIXTURE, 'status'), { values: ['Eligible', 'In Progress', 'Passed'], hasBlank: false });
   });
   test('grades are listed best first', () => {
     assert.deepEqual(filterOptions(FIXTURE, 'grade').values, ['A+', 'A', 'A-', 'B+', 'B-']);
@@ -77,7 +77,7 @@ describe('filterOptions', () => {
     assert.deepEqual(filterOptions([], 'level'), { values: [], hasBlank: false });
   });
   test('trims values and lists each once', () => {
-    assert.deepEqual(filterOptions([{ status: ' Completed ' }, { status: 'Completed' }], 'status').values, ['Completed']);
+    assert.deepEqual(filterOptions([{ status: ' Passed ' }, { status: 'Passed' }], 'status').values, ['Passed']);
   });
   test('keeps values outside the schema options', () => {
     assert.deepEqual(filterOptions([{ grade: 'Pass' }, { grade: 'A' }], 'grade').values, ['A', 'Pass']);
@@ -104,7 +104,7 @@ describe('viewIndices', () => {
 
   test('search, filters and problems-only combine', () => {
     assert.deepEqual(view({ search: 'eei' }), ['EEI3262', 'EEI4346', 'EEI5466', 'EEI6366']);
-    assert.deepEqual(view({ search: 'eei', filters: { status: 'Ongoing' } }), ['EEI6366']);
+    assert.deepEqual(view({ search: 'eei', filters: { status: 'In Progress' } }), ['EEI6366']);
     assert.deepEqual(view({ filters: { type: 'I', level: '5' } }), ['EEI5466']);
     assert.deepEqual(view({ filters: { 'is-gpa-included': 'No', 'course-type': 'Compulsory' } }), ['AGM3263', 'EEI3262', 'EGAP']);
     assert.deepEqual(view({ filters: { semester: '7', duration: '1 Semester', category: 'Industrial' } }), ['EEI6366']);
@@ -142,7 +142,7 @@ describe('viewIndices', () => {
   });
 
   test('a filter combined with a sort returns only matching rows, sorted', () => {
-    assert.deepEqual(view({ filters: { status: 'Completed' }, sort: { key: 'year-taken', dir: 'desc' } }),
+    assert.deepEqual(view({ filters: { status: 'Passed' }, sort: { key: 'year-taken', dir: 'desc' } }),
       ['EEI5466', 'EEI4346', 'EEX4373', 'AGM3263', 'EEI3262', 'EGAP']);
   });
 
@@ -151,7 +151,7 @@ describe('viewIndices', () => {
   });
 
   test('ties keep the stored order', () => {
-    assert.deepEqual(view({ sort: { key: 'status', dir: 'asc' }, filters: { status: 'Ongoing' } }), ['EEW5611', 'EEI6366']);
+    assert.deepEqual(view({ sort: { key: 'status', dir: 'asc' }, filters: { status: 'In Progress' } }), ['EEW5611', 'EEI6366']);
   });
 
   test('does not change the courses or their order', () => {

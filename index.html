@@ -141,12 +141,12 @@
           <span id="progressText"></span>
         </div>
         <div class="progress-bar-container" id="progressBar" role="progressbar" aria-valuemin="0" aria-label="Credit progress">
-          <div class="progress-seg completed" id="progCompleted"></div>
-          <div class="progress-seg ongoing" id="progOngoing"></div>
+          <div class="progress-seg passed" id="progPassed"></div>
+          <div class="progress-seg in-progress" id="progInProgress" title="In Progress, Pending, Eligible, Repeat and Not Started"></div>
         </div>
         <div class="progress-legend">
-          <span><span class="dot completed"></span> Completed</span>
-          <span><span class="dot ongoing"></span> Ongoing</span>
+          <span><span class="dot passed"></span> Passed</span>
+          <span title="In Progress, Pending, Eligible, Repeat and Not Started"><span class="dot in-progress"></span> In Progress</span>
           <span><span class="dot remaining"></span> Remaining</span>
         </div>
       </div>
@@ -171,9 +171,9 @@
           </div>
         </div>
         <div class="card-body">
-          <p class="text-muted" id="whatIfEmpty">No ongoing courses. Courses with status "Ongoing" appear here so you can try expected grades.</p>
+          <p class="text-muted" id="whatIfEmpty">No courses to project: every course is Passed. Courses with any other status appear here so you can try expected grades.</p>
           <div id="whatIfBody" hidden>
-            <p class="text-muted whatif-intro">Pick the grade you expect in each ongoing course to see your projected GPA.</p>
+            <p class="text-muted whatif-intro">Pick the grade you expect in each course not yet passed to see your projected GPA.</p>
             <div class="table-wrap"><table id="whatIfTable"></table></div>
             <div class="gpa-row whatif-results" id="whatIfResults"></div>
           </div>
@@ -186,8 +186,8 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><h2>🔄 Current Ongoing Courses</h2></div>
-        <div class="card-body flush"><div class="table-wrap"><table id="ongoingTable"></table></div></div>
+        <div class="card-header"><h2>🔄 Courses In Progress</h2></div>
+        <div class="card-body flush"><div class="table-wrap"><table id="inProgressTable"></table></div></div>
       </div>
 
       <div class="card">

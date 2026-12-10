@@ -7,7 +7,7 @@ import { creditsByYear, yearlyCreditIssues, yearlyCreditWarning } from '../../js
 const FIXTURE = JSON.parse(readFileSync(new URL('../fixtures/registered-courses.json', import.meta.url), 'utf8'));
 
 const course = (code, year, credit, extra = {}) =>
-  ({ 'course-code': code, name: code, 'year-taken': year, credit, status: 'Ongoing', ...extra });
+  ({ 'course-code': code, name: code, 'year-taken': year, credit, status: 'In Progress', ...extra });
 
 /** n six-credit courses in `year`. */
 const sixes = (n, year = 2026) => Array.from({ length: n }, (_, i) => course(`EEX60${i}6`, year, 6));
@@ -19,9 +19,9 @@ describe('YEARLY_CREDIT_LIMITS', () => {
 });
 
 describe('creditsByYear', () => {
-  test('sums the fixture per year, leaving out dropped courses', () => {
+  test('sums the fixture per year, whatever the status', () => {
     assert.deepEqual(Object.fromEntries(creditsByYear(FIXTURE)),
-      { 2022: 4, 2023: 5, 2024: 6, 2025: 3, 2026: 9 });
+      { 2022: 4, 2023: 5, 2024: 6, 2025: 7, 2026: 9 });
   });
 
   test('skips courses without a year; text and number years are the same year', () => {
@@ -59,9 +59,12 @@ describe('yearlyCreditIssues', () => {
     assert.deepEqual(yearlyCreditIssues(existing, [course('A', 2026, 8)]), []);
   });
 
-  test('dropped courses and courses without a year are ignored', () => {
-    const dropped = course('D', 2026, 6, { status: 'Drop' });
-    assert.deepEqual(yearlyCreditIssues([...sixes(6), dropped], [course('A', 2026, 2)]), []);
+  test('every status counts; courses without a year are ignored', () => {
+    for (const status of ['Passed', 'Pending', 'Eligible', 'Repeat', 'Not Started']) {
+      const other = course('D', 2026, 1, { status });
+      assert.deepEqual(yearlyCreditIssues([...sixes(6), other], [course('A', 2026, 2)]),
+        [{ year: '2026', credits: 39, problem: 'above' }], status);
+    }
     assert.deepEqual(yearlyCreditIssues(sixes(7), [course('A', '', 6)]), []);
   });
 

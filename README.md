@@ -3,7 +3,7 @@
 A backend-free web app for managing registered university courses: upload a
 JSON file of registered courses, edit them, add new courses (with suggestions
 from a predefined course list), view statistics and GPA, try expected grades
-for ongoing courses in a what-if GPA calculator, and download the updated
+for courses not yet passed in a what-if GPA calculator, and download the updated
 JSON. Courses converted after a syllabus change use their converted
 type, level and credit in every calculation; credits lost in a conversion
 are kept as *virtual credits* (counted in total credits, not in the GPA).
@@ -22,8 +22,8 @@ python3 -m http.server 8000
 ```
 
 No file of your own? Click **🎲 Load Demo Data** on the first tab to load
-`data/demo-courses.json`, a sample record of 27 courses (completed, ongoing,
-dropped, converted, and one row with a missing value), to try every feature.
+`data/demo-courses.json`, a sample record of 27 courses (every status,
+converted courses, and one row with a missing value), to try every feature.
 
 ## Testing
 
@@ -87,7 +87,7 @@ js/
     queue-view.js          Queue table, live queue statistics, register/clear
     edit-modal.js          Edit all fields, including hidden ones
     stats-view.js          Statistics tab
-    what-if-view.js        What-if GPA: expected grades for ongoing courses
+    what-if-view.js        What-if GPA: expected grades for courses not yet passed
     tabs.js, toast.js
   utils/
     dom.js                 $, HTML escaping
@@ -111,7 +111,7 @@ are swapped are corrected on upload.
 ```json
 {
   "course-code": "EEX3345", "name": "…", "level": 3, "type": "X",
-  "category": "Engineering", "credit": 3, "semester": 1, "status": "Completed",
+  "category": "Engineering", "credit": 3, "semester": 1, "status": "Passed",
   "duration": "1 Semester", "grade": "A", "year-taken": 2024,
   "is-gpa-included": "No", "course-type": "Compulsory",
   "converted-course-code": "", "converted-name": "", "converted-type": "",

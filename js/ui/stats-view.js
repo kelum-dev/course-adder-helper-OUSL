@@ -7,7 +7,8 @@
  * property inventory) look at the stored values.
  */
 import {
-  DEFAULT_TARGET_CREDITS, FIELD_BY_KEY, GRADES, GRADE_POINTS, REPORTED_FIELDS, TABLE_FIELDS, TYPE_CODES,
+  DEFAULT_TARGET_CREDITS, FIELD_BY_KEY, GRADES, GRADE_POINTS, IN_PROGRESS_STATUSES, REPORTED_FIELDS, STATUS,
+  TABLE_FIELDS, TYPE_CODES,
 } from '../core/config.js';
 import { effectiveCourse, virtualCredit } from '../core/conversion.js';
 import { courseLabel, hasConversion, isBlank, missingFields } from '../core/course.js';
@@ -23,7 +24,10 @@ import { $, cell, escHtml } from '../utils/dom.js';
 
 const registered = () => store.getCourses(store.SOURCES.REGISTERED);
 const effectiveRegistered = () => registered().map(effectiveCourse);
-const byStatus = (courses, status) => courses.filter(c => c.status === status);
+const passedCourses = courses => courses.filter(c => c.status === STATUS.PASSED);
+/** In Progress, Repeat, Pending, Not Started and Eligible courses: everything not yet passed. */
+const inProgressCourses = courses => courses.filter(c => IN_PROGRESS_STATUSES.includes(c.status));
+const IN_PROGRESS_HINT = `Counts ${IN_PROGRESS_STATUSES.join(', ')}`;
 
 /* ── Small rendering helpers ───────────────────────── */
 
@@ -72,38 +76,37 @@ function renderGroupTable(id, courses, { heading, keyFn, sort, formatKey = cell,
 function renderProgress(courses) {
   const entered = Number($('totalCreditsTarget').value);
   const target = entered > 0 ? entered : DEFAULT_TARGET_CREDITS;
-  const completed = sumTotalCredits(byStatus(courses, 'Completed'));
-  const ongoing = sumTotalCredits(byStatus(courses, 'Ongoing'));
-  const remaining = Math.max(0, target - completed - ongoing);
-  const virtual = sumVirtualCredits(courses.filter(c => c.status !== 'Drop'));
+  const passed = sumTotalCredits(passedCourses(courses));
+  const inProgress = sumTotalCredits(inProgressCourses(courses));
+  const remaining = Math.max(0, target - passed - inProgress);
+  const virtual = sumVirtualCredits([...passedCourses(courses), ...inProgressCourses(courses)]);
 
   $('progressText').textContent =
-    `${completed} completed + ${ongoing} ongoing = ${completed + ongoing} / ${target} (${remaining} remaining)`
+    `${passed} passed + ${inProgress} in progress = ${passed + inProgress} / ${target} (${remaining} remaining)`
     + (virtual > 0 ? `, incl. ${virtual} virtual` : '');
 
   const setSegment = (id, credits, width) => {
     $(id).style.width = `${width}%`;
     $(id).textContent = credits > 0 ? credits : '';
   };
-  setSegment('progCompleted', completed, percent(completed, target));
-  setSegment('progOngoing', ongoing, percent(Math.min(ongoing, Math.max(0, target - completed)), target));
-  $('progressBar').setAttribute('aria-valuenow', String(completed + ongoing));
+  setSegment('progPassed', passed, percent(passed, target));
+  setSegment('progInProgress', inProgress, percent(Math.min(inProgress, Math.max(0, target - passed)), target));
+  $('progressBar').setAttribute('aria-valuenow', String(passed + inProgress));
   $('progressBar').setAttribute('aria-valuemax', String(target));
 }
 
 function renderSummary(courses) {
-  const completed = byStatus(courses, 'Completed');
-  const ongoing = byStatus(courses, 'Ongoing');
+  const passed = passedCourses(courses);
+  const inProgress = inProgressCourses(courses);
   const cards = [
     ['Total Courses', courses.length, ''],
-    ['Completed', completed.length, 'success'],
-    ['Ongoing', ongoing.length, 'warn'],
-    ['Dropped', byStatus(courses, 'Drop').length, 'danger'],
-    ['Completed Credits', sumTotalCredits(completed), 'success'],
-    ['Ongoing Credits', sumTotalCredits(ongoing), 'warn'],
+    ['Passed', passed.length, 'success'],
+    ['In Progress', inProgress.length, 'warn', IN_PROGRESS_HINT],
+    ['Passed Credits', sumTotalCredits(passed), 'success'],
+    ['In Progress Credits', sumTotalCredits(inProgress), 'warn', IN_PROGRESS_HINT],
     ['GPA-Included Credits', sumCredits(courses.filter(countsForRealGpa)), '',
       'Credits of courses counted in the Real GPA (GPA Included, not level 3)'],
-    ['Virtual Credits', sumVirtualCredits([...completed, ...ongoing]), 'virtual',
+    ['Virtual Credits', sumVirtualCredits([...passed, ...inProgress]), 'virtual',
       'Original credits not covered by a converted course: counted in the total credits, not in the GPA'],
   ];
   $('summaryStats').innerHTML = cards.map(([label, value, cls, title]) => `
@@ -184,12 +187,13 @@ function renderStatusTable(courses) {
   setTable('statusTable', ['Status', 'Courses', 'Credits'], rows);
 }
 
-function renderOngoingTable(courses) {
-  const rows = byStatus(courses, 'Ongoing').map(c => `<tr>
-      <td>${escHtml(fullLabel(c))}</td><td>${cell(c.level)}</td><td>${cell(c.semester)}</td>
+function renderInProgressTable(courses) {
+  const rows = inProgressCourses(courses).map(c => `<tr>
+      <td>${escHtml(fullLabel(c))}</td><td>${cell(c.status)}</td><td>${cell(c.level)}</td><td>${cell(c.semester)}</td>
       <td>${creditCell(c)}</td><td>${cell(c.type)}</td><td>${cell(c.category)}</td>
     </tr>`);
-  setTable('ongoingTable', ['Course', 'Level', 'Sem', 'Credits', 'Type', 'Category'], rows, 'No ongoing courses');
+  setTable('inProgressTable', ['Course', 'Status', 'Level', 'Sem', 'Credits', 'Type', 'Category'], rows,
+    'No courses in progress');
 }
 
 function renderMissingTable(courses) {
@@ -252,7 +256,7 @@ export function renderStats() {
   renderWhatIf(courses);
   renderConvertedTable(stored);
   renderStatusTable(courses);
-  renderOngoingTable(courses);
+  renderInProgressTable(courses);
 
   const gradeOrder = [...GRADES, '–'];
   renderGroupTable('categoryTable', courses, {

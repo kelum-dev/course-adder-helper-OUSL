@@ -1,7 +1,7 @@
 /**
  * GPA calculation:  GPA = Σ(GPVᵢ × CRᵢ) / Σ(CRᵢ)
  */
-import { GRADE_POINTS } from './config.js';
+import { GRADE_POINTS, STATUS } from './config.js';
 import { effectiveCourse } from './conversion.js';
 
 /** Courses at this level never count towards the Real GPA, whatever their flag says. */
@@ -30,7 +30,6 @@ const hasCredit = c => Number(c.credit) > 0;
 
 /** Why a course cannot count towards the GPA, or null if it can. */
 export function gpaExclusionReason(course) {
-  if (course.status === 'Drop') return 'dropped';
   const reasons = [];
   if (!hasGrade(course)) reasons.push(course.grade ? `unknown grade "${course.grade}"` : 'no grade');
   if (!hasCredit(course)) reasons.push('no credit');
@@ -57,9 +56,12 @@ export const formatGPA = gpa => (gpa === null ? '–' : gpa.toFixed(2));
 /** Key used to remember an expected grade for a course: its code, upper-cased. */
 export const whatIfKey = course => String(course['course-code'] ?? '').trim().toUpperCase();
 
+/** Whether a course can get an expected grade in the what-if GPA: any course with a code that isn't Passed. */
+export const isWhatIfCourse = course => course.status !== STATUS.PASSED && whatIfKey(course) !== '';
+
 /**
- * Courses as they would be if every ongoing course with an expected grade
- * finished with that grade. Other courses, and unknown grades, are left as
+ * Courses as they would be if every course not yet passed (see
+ * isWhatIfCourse) with an expected grade finished with that grade. Other courses, and unknown grades, are left as
  * they are; the given courses are not changed.
  * @param courses        effective courses
  * @param expectedGrades Map or object: whatIfKey → grade
@@ -67,7 +69,7 @@ export const whatIfKey = course => String(course['course-code'] ?? '').trim().to
 export function projectCourses(courses, expectedGrades) {
   const get = key => (expectedGrades instanceof Map ? expectedGrades.get(key) : expectedGrades?.[key]);
   return courses.map(course => {
-    const grade = course.status === 'Ongoing' && whatIfKey(course) ? get(whatIfKey(course)) : undefined;
+    const grade = isWhatIfCourse(course) ? get(whatIfKey(course)) : undefined;
     return grade && Object.hasOwn(GRADE_POINTS, grade) ? { ...course, grade } : course;
   });
 }

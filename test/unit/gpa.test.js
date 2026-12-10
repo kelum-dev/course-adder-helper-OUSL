@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { GRADE_POINTS } from '../../js/core/config.js';
 import {
-  calculateGPA, countsForRealGpa, formatGPA, gpaExclusionReason, isGradable, isLevel3MarkedForGpa,
+  calculateGPA, countsForRealGpa, formatGPA, gpaExclusionReason, isGradable, isLevel3MarkedForGpa, isWhatIfCourse,
   projectCourses, projectGPA, whatIfKey,
 } from '../../js/core/gpa.js';
 
@@ -29,20 +29,25 @@ describe('calculateGPA', () => {
     assert.equal(calculateGPA([{ grade: 'A', credit: 2 }, { grade: 'E', credit: 2 }]), 2);
   });
 
-  test('skips ungraded, zero-credit, unknown-grade and dropped courses', () => {
+  test('skips ungraded, zero-credit and unknown-grade courses', () => {
     const gpa = calculateGPA([
       { grade: 'A', credit: 3 },
       { grade: '', credit: 3 },
       { grade: 'A', credit: 0 },
       { grade: 'Pass', credit: 3 },
-      { grade: 'E', credit: 3, status: 'Drop' },
     ]);
     assert.equal(gpa, 4);
   });
 
+  test('any status counts when the grade and credit are valid', () => {
+    for (const status of ['Passed', 'In Progress', 'Pending', 'Eligible', 'Repeat', 'Not Started', '']) {
+      assert.equal(calculateGPA([{ grade: 'A', credit: 3, status }, { grade: 'C', credit: 3, status: 'Passed' }]), 3, status);
+    }
+  });
+
   test('returns null when nothing is gradable', () => {
     assert.equal(calculateGPA([]), null);
-    assert.equal(calculateGPA([{ status: 'Ongoing', credit: 3 }]), null);
+    assert.equal(calculateGPA([{ status: 'In Progress', credit: 3 }]), null);
   });
 
   test('grade names are not looked up on the prototype', () => {
@@ -52,14 +57,14 @@ describe('calculateGPA', () => {
 
 describe('gpaExclusionReason', () => {
   test('explains why a course is excluded', () => {
-    assert.equal(gpaExclusionReason({ grade: 'A', credit: 3, status: 'Drop' }), 'dropped');
     assert.equal(gpaExclusionReason({ credit: 3 }), 'no grade');
     assert.equal(gpaExclusionReason({ grade: 'A' }), 'no credit');
     assert.equal(gpaExclusionReason({}), 'no grade, no credit');
     assert.equal(gpaExclusionReason({ grade: 'P', credit: 1 }), 'unknown grade "P"');
   });
   test('returns null for gradable courses', () => {
-    assert.equal(gpaExclusionReason({ grade: 'C', credit: 2, status: 'Completed' }), null);
+    assert.equal(gpaExclusionReason({ grade: 'C', credit: 2, status: 'Passed' }), null);
+    assert.equal(gpaExclusionReason({ grade: 'E', credit: 3, status: 'Repeat' }), null);
     assert.equal(isGradable({ grade: 'C', credit: 2 }), true);
   });
 });
@@ -112,21 +117,29 @@ describe('isLevel3MarkedForGpa (warning check)', () => {
 });
 
 describe('what-if projection', () => {
-  const done = { 'course-code': 'EEA5001', level: 5, credit: 3, status: 'Completed', grade: 'B', 'is-gpa-included': 'Yes' };
-  const real = { 'course-code': 'EEA6001', level: 6, credit: 3, status: 'Ongoing', grade: '', 'is-gpa-included': 'Yes' };
-  const notReal = { 'course-code': 'EEA5002', level: 5, credit: 6, status: 'Ongoing', grade: '', 'is-gpa-included': 'No' };
-  const dropped = { 'course-code': 'EEA5003', level: 5, credit: 3, status: 'Drop', grade: '', 'is-gpa-included': 'Yes' };
-  const courses = [done, real, notReal, dropped];
+  const done = { 'course-code': 'EEA5001', level: 5, credit: 3, status: 'Passed', grade: 'B', 'is-gpa-included': 'Yes' };
+  const real = { 'course-code': 'EEA6001', level: 6, credit: 3, status: 'In Progress', grade: '', 'is-gpa-included': 'Yes' };
+  const notReal = { 'course-code': 'EEA5002', level: 5, credit: 6, status: 'Pending', grade: '', 'is-gpa-included': 'No' };
+  const noCode = { 'course-code': '', level: 5, credit: 3, status: 'Repeat', grade: '', 'is-gpa-included': 'Yes' };
+  const courses = [done, real, notReal, noCode];
+
+  test('isWhatIfCourse: every status except Passed, when the course has a code', () => {
+    for (const status of ['In Progress', 'Pending', 'Eligible', 'Repeat', 'Not Started', '']) {
+      assert.equal(isWhatIfCourse({ 'course-code': 'EEA6001', status }), true, status);
+    }
+    assert.equal(isWhatIfCourse({ 'course-code': 'EEA6001', status: 'Passed' }), false);
+    assert.equal(isWhatIfCourse({ 'course-code': ' ', status: 'In Progress' }), false);
+  });
 
   test('whatIfKey is the trimmed, upper-cased course code', () => {
     assert.equal(whatIfKey({ 'course-code': ' eea6001 ' }), 'EEA6001');
     assert.equal(whatIfKey({}), '');
   });
 
-  test('applies expected grades to ongoing courses only, without changing the input', () => {
+  test('applies expected grades to courses not yet passed, without changing the input', () => {
     const before = JSON.stringify(courses);
-    const out = projectCourses(courses, { EEA6001: 'A', EEA5003: 'A', EEA5001: 'E' });
-    assert.deepEqual(out.map(c => c.grade), ['B', 'A', '', '']);
+    const out = projectCourses(courses, { EEA6001: 'A', EEA5002: 'C', EEA5001: 'E', '': 'A' });
+    assert.deepEqual(out.map(c => c.grade), ['B', 'A', 'C', '']);
     assert.equal(JSON.stringify(courses), before);
   });
 
@@ -147,8 +160,8 @@ describe('what-if projection', () => {
     assert.equal(r.projected.overall, (3 * 3 + 4 * 3 + 2 * 6) / 12);      // 2.75
   });
 
-  test('level-3 ongoing courses never move the Real GPA', () => {
-    const l3 = { 'course-code': 'EEA3001', level: 3, credit: 3, status: 'Ongoing', 'is-gpa-included': 'Yes' };
+  test('level-3 courses never move the Real GPA', () => {
+    const l3 = { 'course-code': 'EEA3001', level: 3, credit: 3, status: 'In Progress', 'is-gpa-included': 'Yes' };
     const r = projectGPA([done, l3], { EEA3001: 'E' });
     assert.equal(r.projected.real, 3);
     assert.equal(r.projected.overall, 1.5);

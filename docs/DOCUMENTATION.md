@@ -82,7 +82,7 @@ Course Adder Helper/
 │   │   ├── queue-view.js      Queue table, live queue stats, Register/Clear
 │   │   ├── edit-modal.js      Edit-all-fields popup
 │   │   ├── stats-view.js      Statistics tab
-│   │   └── what-if-view.js    What-if GPA card (expected grades for ongoing courses)
+│   │   └── what-if-view.js    What-if GPA card (expected grades for courses not yet passed)
 │   └── utils/
 │       ├── dom.js             $, escHtml, cell
 │       └── collections.js     groupBy, sumCredits, sumTotalCredits, percent, naturalCompare, uniqueSorted
@@ -207,7 +207,7 @@ from other spellings, add those to `KEY_ALIASES`.
 | `category` | string | Full category name (see 5.2) |
 | `credit` | number | 1–6 |
 | `semester` | number | 1–8 |
-| `status` | string | `Ongoing`, `Completed`, `Drop` |
+| `status` | string | `Not Started`, `In Progress`, `Pending`, `Eligible`, `Repeat`, `Passed` (`STATUS`; every status except Passed counts as In Progress, `IN_PROGRESS_STATUSES`) |
 | `duration` | string | `1 Semester`, `2 Semester` |
 | `grade` | string | `A+ A A- B+ B B- C+ C C- D+ D E` |
 | `year-taken` | number | e.g. 2024 |
@@ -270,7 +270,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 | Keys like `Course Code`, `courseCode`, `code`, `Year Taken`, `is_gpa_included` | Schema keys (`KEY_ALIASES`) |
 | Two keys with different spellings for the same field | The first non-empty value wins |
 | `"3"` for a numeric field | `3` |
-| `completed`, `1 semester` (wrong case) | `Completed`, `1 Semester` |
+| `passed`, `1 semester` (wrong case) | `Passed`, `1 Semester` |
 | Grades `a`, `A⁺`, `B–`, `B−` (en dash, minus sign) | `A`, `A+`, `B-`, `B-` |
 | Grade `-` | `''` |
 | Unknown grade (e.g. `P`) | kept as written, but shown as excluded from GPA |
@@ -288,7 +288,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 ### 6.1 Upload & Registered tab (`registered-view.js`, `course-table.js`)
 
 - **Upload:** click the zone, press Enter/Space on it, or drag a file onto it. If courses are already loaded, you're asked to confirm before they're replaced. You can upload the same file again.
-- **🎲 Load Demo Data:** fetches `data/demo-courses.json` (`DEMO_DATA_URL`) and loads it like an upload: it asks before replacing loaded courses, clears search, filters and sort, and shows an error toast if the file can't be fetched. Uploads and the demo share `toCourseList` (`file-io.js`). The demo is 27 real courses from the course list (2022–2026): completed, ongoing and dropped courses, two converted courses (one with a virtual credit) and one row missing its credit; it gives 62 completed + 14 ongoing credits, Real GPA 3.32, Overall GPA 3.38.
+- **🎲 Load Demo Data:** fetches `data/demo-courses.json` (`DEMO_DATA_URL`) and loads it like an upload: it asks before replacing loaded courses, clears search, filters and sort, and shows an error toast if the file can't be fetched. Uploads and the demo share `toCourseList` (`file-io.js`). The demo is 27 real courses from the course list (2022–2026): a course with each status (Passed, In Progress, Pending, Eligible, Repeat, Not Started), two converted courses (one with a virtual credit) and one row missing its credit; it gives 62 passed + 18 in progress credits, Real GPA 3.32, Overall GPA 3.38.
 - **Table:** every visible field can be edited in place. Changing the type code also updates the category.
 - **Row highlighting:**
   - orange (`hl-missing`): one of `course-code`, `name`, `level`, `credit` or `status` is empty (`CRITICAL_FIELDS`)
@@ -308,6 +308,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - *GPA Included* is suggested from the level and course type (`suggestGpaIncluded`) whenever the code, level or course type changes, until you pick it yourself. Picking a suggestion (by code or by name) also applies the rule after the form is filled, since `courses-db.json` leaves `is-gpa-included` blank; a value you chose before picking is kept, and a flag set in the course list would be copied as an exception.
 - Choosing *Yes* for a level-3 course (or picking a level-3 course flagged Yes) shows one warning; the course can still be added.
 - Choosing a type fills in the category.
+- *Status* starts at **Not Started** (`DEFAULT_STATUS`), and Clear or adding a course puts it back.
 - *Year Taken* starts at the current year, and Clear or adding a course puts it back, so new courses count in the yearly credit warning. You can change it before adding.
 - *Show Hidden Fields* reveals the converted fields. Typing a *Converted Course Code* fills the converted name, type, level and credit from the predefined list, or from the code rule when the course isn't in the list. The original fields are not touched, and values you chose yourself are kept.
 - **On submit:**
@@ -322,7 +323,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - **Live stats:** total courses, total credits, compulsory and elective counts, plus breakdowns by category, level and course type. Converted values apply here too (see 7.1): total credits include virtual credits, but the breakdowns show converted credits only.
 - **Register All** moves courses into the registered list. A course whose code is already registered (for example after editing its code, or uploading a new file) is **skipped and stays in the queue**, and a warning lists it.
 - **Yearly credit warning:** before registering, each year of the queued courses is checked against the recommended **8–38 credits per year** (`YEARLY_CREDIT_LIMITS`). If a year would be below 8 or above 38, one pop-up lists those years and their credits; *OK* registers anyway, *Cancel* registers nothing. It is a warning, not a rule.
-  - Counted: registered and queued courses with the same `year-taken`, using each course's actual `credit`; converted and virtual credits are ignored here. Dropped courses and courses without a year (possible in uploaded files or when the add form's year is cleared) are not counted, and only the years of the queued courses are checked.
+  - Counted: registered and queued courses with the same `year-taken`, using each course's actual `credit`; converted and virtual credits are ignored here. Every status counts. Courses without a year (possible in uploaded files or when the add form's year is cleared) are not counted, and only the years of the queued courses are checked.
 - **Clear Queue** empties the queue after a confirmation.
 
 ### 6.3 Edit modal (`edit-modal.js`)
@@ -339,12 +340,12 @@ property inventory check the stored values.
 
 | Section | Contents |
 |---|---|
-| Credit progress | Completed and ongoing credits (including virtual credits) against a target (default 125; a value ≤ 0 or an empty field falls back to the default). The text ends with ", incl. N virtual" when there are any |
-| Summary cards | Total, completed, ongoing and dropped courses; completed, ongoing and GPA-included credits; virtual credits of completed and ongoing courses (always shown, explained on hover) |
+| Credit progress | Passed and In Progress credits (including virtual credits). In Progress covers In Progress, Pending, Eligible, Repeat and Not Started against a target (default 125; a value ≤ 0 or an empty field falls back to the default). The text ends with ", incl. N virtual" when there are any |
+| Summary cards | Total, Passed and In Progress courses; Passed, In Progress and GPA-included credits; virtual credits (always shown, explained on hover). The In Progress cards list the statuses they cover on hover |
 | GPA | Real GPA, Overall GPA, the formula, and a list of courses excluded from GPA with the reason |
-| What-if GPA (`what-if-view.js`) | An expected-grade dropdown for each ongoing course, *Set all to* and *Clear*; shows the projected Real and Overall GPA with the current value and the change. Courses not GPA-included, and level 3, only move the Overall GPA. Expected grades are kept in memory only (by course code): never saved, not in the download, and the GPA overview is unchanged. Choosing a grade only re-renders the results, so the dropdown keeps focus |
+| What-if GPA (`what-if-view.js`) | An expected-grade dropdown, with the status, for each course not yet passed (any status except Passed, `isWhatIfCourse`), *Set all to* and *Clear*; shows the projected Real and Overall GPA with the current value and the change. Courses not GPA-included, and level 3, only move the Overall GPA. Expected grades are kept in memory only (by course code): never saved, not in the download, and the GPA overview is unchanged. Choosing a grade only re-renders the results, so the dropdown keeps focus |
 | Status | Courses and credits per status |
-| Ongoing courses | Details of each ongoing course; credits show as "2 (+1 virtual)" when there are virtual credits |
+| Courses In Progress | Details and status of each course not yet passed (In Progress, Pending, Eligible, Repeat, Not Started); credits show as "2 (+1 virtual)" when there are virtual credits |
 | By category / level / grade / course type / GPA inclusion | Grouped tables with course codes (hover a code to see the name). Converted courses are marked 🔄 and the hover text names the converted course |
 | Missing properties | Courses with empty fields among `REPORTED_FIELDS` |
 | By year | Filter by `year-taken` |
@@ -366,12 +367,11 @@ GPA = Σ(GPV × Credit) / Σ(Credit)
 | A- | 3.7 | B- | 2.7 | C- | 1.7 |
 | D+ | 1.3 | D | 1.0 | E | 0.0 |
 
-**A course counts (`isGradable`) only if all of these are true:**
-- its status is not `Drop`
+**A course counts (`isGradable`) only if both of these are true, whatever its status:**
 - its grade is one of the grades above
 - its credit is a number greater than 0
 
-Otherwise `gpaExclusionReason` returns `dropped`, `no grade`,
+Otherwise `gpaExclusionReason` returns `no grade`,
 `unknown grade "X"` or `no credit`, and the reason is shown in the
 "Excluded from GPA" list.
 
@@ -413,10 +413,10 @@ the difference is the course's `virtual-credit`.
 |---|---|
 | GPA (Real and Overall), GPA-included credits | converted credit |
 | Category and level credit breakdowns (statistics and queue) | converted credit |
-| Progress bar, completed and ongoing credits, status summary, queue total | converted + virtual (`sumTotalCredits`) |
-| Virtual Credits card, ", incl. N virtual" in the progress text | virtual credits of completed and ongoing courses (not dropped) |
+| Progress bar, Passed and In Progress credits, status summary, queue total | converted + virtual (`sumTotalCredits`) |
+| Virtual Credits card, ", incl. N virtual" in the progress text | virtual credits of all courses |
 
-Example: a 3-credit course converted to 2 credits adds 3 to completed
+Example: a 3-credit course converted to 2 credits adds 3 to passed
 credits, 2 to the GPA weighting, and shows 1 on the *Virtual Credits* card.
 
 ---
@@ -450,7 +450,7 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 | `demo-data.test.js` | `demo-courses.json`: clean and valid values, real courses from the course list, GPA rules, feature coverage, expected statistics |
 | `table-view.test.js` | search, filters, "(empty)", problems only, sort order (numbers, grades, text, empty last, stable) |
 | `conversion.test.js` | effective values, virtual credits (lower, equal, higher, 0, blank or non-numeric converted credit), GPA flag unchanged by a converted level, totals and GPA weighting |
-| `yearly-credits.test.js` | the 8–38 limits, credits per year (fixture, dropped and yearless courses, actual credit only: converted and virtual credits ignored), above/below/at the limits, only the added years, the warning text |
+| `yearly-credits.test.js` | the 8–38 limits, credits per year (fixture, every status, yearless courses, actual credit only: converted and virtual credits ignored), above/below/at the limits, only the added years, the warning text |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
@@ -469,7 +469,7 @@ code, for someone to review. It does not fail the run.
 ### 9.3 Fixture
 
 `test/fixtures/registered-courses.json` contains 9 courses with
-hand-checked results: 18 completed and 9 ongoing credits, Real GPA
+hand-checked results: 18 passed and 13 in progress credits (one Eligible course included), Real GPA
 **3.67**, Overall GPA **3.60**.
 
 ---
@@ -500,4 +500,4 @@ hand-checked results: 18 completed and 9 ongoing credits, Real GPA
 - **Course-list GPA flags:** `courses-db.json` leaves every `is-gpa-included` blank, so the add form selects the flag by the rule (levels 5–6 and compulsory level 4; level 3 never). Exceptions are set by the user in the form or the tables.
 - **The GPA flag doesn't follow the level:** editing a course's level doesn't update `is-gpa-included`.
 - **Converted courses don't affect duplicate checks:** adding a course whose code is another course's converted code isn't rejected.
-- Only the `Drop` status is excluded from GPA. An `Ongoing` course that has a grade would count.
+- Status never excludes a course from the GPA: a course of any status (for example Repeat) that has a valid grade and credit counts.

@@ -3,14 +3,14 @@
  * This is advice, not a rule: the app warns and the user may continue.
  *
  * A course counts towards the year in its `year-taken`. Courses without a
- * year and dropped courses are not counted. Only the actual (stored) credit
+ * year are not counted; every status counts. Only the actual (stored) credit
  * counts: converted and virtual credits are ignored here.
  */
 import { YEARLY_CREDIT_LIMITS } from './config.js';
 import { isBlank } from './course.js';
 import { sumCredits } from '../utils/collections.js';
 
-const countsForYear = course => !isBlank(course['year-taken']) && course.status !== 'Drop';
+const countsForYear = course => !isBlank(course['year-taken']);
 const yearOf = course => String(course['year-taken']).trim();
 
 /** Credits per year (year as text → credits) of the courses that count. */
