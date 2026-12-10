@@ -149,9 +149,16 @@ function initAutocomplete() {
   });
 }
 
+/**
+ * Default values of the add form. The value becomes the input's default, so
+ * the form's reset (Clear, and after each add) restores it. Year Taken starts
+ * at the current year, so new courses count in the yearly credit warning.
+ */
+const defaultValue = key => (key === 'year-taken' ? new Date().getFullYear() : '');
+
 export function initAddForm() {
   $('addFields').innerHTML = COURSE_FIELDS.map(field => {
-    if (!AUTOCOMPLETE_KEYS.has(field.key)) return renderFormGroup(field, '', ID_PREFIX);
+    if (!AUTOCOMPLETE_KEYS.has(field.key)) return renderFormGroup(field, defaultValue(field.key), ID_PREFIX);
     const dropId = field.key === 'name' ? 'dropName' : 'dropCode';
     return renderFormGroup(field, '', ID_PREFIX, {
       groupClass: 'autocomplete-wrap',

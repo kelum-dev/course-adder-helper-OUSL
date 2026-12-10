@@ -988,6 +988,30 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.equal(s.highlighted, true);
     });
 
+    test('Year Taken defaults to the current year, also after adding and after Clear', async () => {
+      const s = await page.run(async t => {
+        const initial = t.$('add-year-taken').value;
+        await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX' });
+        const queued = t.cellValue(t.dataRows('queueTable')[0], 'year-taken');
+        const afterAdd = t.$('add-year-taken').value;
+        t.type('add-year-taken', '2020');
+        document.querySelector('#addCourseForm [type=reset]').click();
+        return { initial, queued, afterAdd, afterClear: t.$('add-year-taken').value };
+      });
+      const year = String(new Date().getFullYear());
+      assert.deepEqual(s, { initial: year, queued: year, afterAdd: year, afterClear: year });
+    });
+
+    test('Register All warns for courses added without changing Year Taken (current year below 8)', async () => {
+      const s = await page.run(async t => {
+        await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX' }); // 3 credits, year left as default
+        t.$('btnRegisterAll').click();
+        return __t.confirms;
+      });
+      assert.equal(s.length, 1);
+      assert.match(s[0], new RegExp(`${new Date().getFullYear()}: 3 credits, below the minimum of 8`));
+    });
+
     test('Clear resets the form', async () => {
       const s = await page.run(t => {
         t.type('add-course-code', 'EEX5345');

@@ -29,10 +29,10 @@ describe('creditsByYear', () => {
     assert.deepEqual(Object.fromEntries(totals), { 2026: 5 });
   });
 
-  test('uses converted credits plus virtual credits', () => {
-    const lower = course('A', 2026, 3, { 'converted-credit': 2 });  // 2 + 1 virtual
-    const higher = course('B', 2026, 2, { 'converted-credit': 4 }); // 4
-    assert.equal(creditsByYear([lower, higher]).get('2026'), 7);
+  test('uses the actual credit, ignoring converted and virtual credits', () => {
+    const lower = course('A', 2026, 3, { 'converted-credit': 2 });  // counts 3
+    const higher = course('B', 2026, 2, { 'converted-credit': 4 }); // counts 2
+    assert.equal(creditsByYear([lower, higher]).get('2026'), 5);
   });
 });
 

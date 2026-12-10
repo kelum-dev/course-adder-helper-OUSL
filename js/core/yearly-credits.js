@@ -3,13 +3,12 @@
  * This is advice, not a rule: the app warns and the user may continue.
  *
  * A course counts towards the year in its `year-taken`. Courses without a
- * year and dropped courses are not counted. Credits are effective credits
- * plus virtual credits (`sumTotalCredits`), as in the other credit totals.
+ * year and dropped courses are not counted. Only the actual (stored) credit
+ * counts: converted and virtual credits are ignored here.
  */
 import { YEARLY_CREDIT_LIMITS } from './config.js';
-import { effectiveCourse } from './conversion.js';
 import { isBlank } from './course.js';
-import { sumTotalCredits } from '../utils/collections.js';
+import { sumCredits } from '../utils/collections.js';
 
 const countsForYear = course => !isBlank(course['year-taken']) && course.status !== 'Drop';
 const yearOf = course => String(course['year-taken']).trim();
@@ -19,7 +18,7 @@ export function creditsByYear(courses) {
   const totals = new Map();
   for (const course of courses.filter(countsForYear)) {
     const year = yearOf(course);
-    totals.set(year, (totals.get(year) ?? 0) + sumTotalCredits([effectiveCourse(course)]));
+    totals.set(year, (totals.get(year) ?? 0) + sumCredits([course]));
   }
   return totals;
 }

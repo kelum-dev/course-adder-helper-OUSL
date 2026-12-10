@@ -308,6 +308,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - *GPA Included* is suggested from the level and course type (`suggestGpaIncluded`) whenever the code, level or course type changes, until you pick it yourself. Picking a suggestion (by code or by name) also applies the rule after the form is filled, since `courses-db.json` leaves `is-gpa-included` blank; a value you chose before picking is kept, and a flag set in the course list would be copied as an exception.
 - Choosing *Yes* for a level-3 course (or picking a level-3 course flagged Yes) shows one warning; the course can still be added.
 - Choosing a type fills in the category.
+- *Year Taken* starts at the current year, and Clear or adding a course puts it back, so new courses count in the yearly credit warning. You can change it before adding.
 - *Show Hidden Fields* reveals the converted fields. Typing a *Converted Course Code* fills the converted name, type, level and credit from the predefined list, or from the code rule when the course isn't in the list. The original fields are not touched, and values you chose yourself are kept.
 - **On submit:**
   1. Course code and name are required.
@@ -321,7 +322,7 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 - **Live stats:** total courses, total credits, compulsory and elective counts, plus breakdowns by category, level and course type. Converted values apply here too (see 7.1): total credits include virtual credits, but the breakdowns show converted credits only.
 - **Register All** moves courses into the registered list. A course whose code is already registered (for example after editing its code, or uploading a new file) is **skipped and stays in the queue**, and a warning lists it.
 - **Yearly credit warning:** before registering, each year of the queued courses is checked against the recommended **8–38 credits per year** (`YEARLY_CREDIT_LIMITS`). If a year would be below 8 or above 38, one pop-up lists those years and their credits; *OK* registers anyway, *Cancel* registers nothing. It is a warning, not a rule.
-  - Counted: registered and queued courses with the same `year-taken`, using effective credits plus virtual credits (as total credits do). Dropped courses and courses without a year are not counted, and only the years of the queued courses are checked.
+  - Counted: registered and queued courses with the same `year-taken`, using each course's actual `credit`; converted and virtual credits are ignored here. Dropped courses and courses without a year (possible in uploaded files or when the add form's year is cleared) are not counted, and only the years of the queued courses are checked.
 - **Clear Queue** empties the queue after a confirmation.
 
 ### 6.3 Edit modal (`edit-modal.js`)
@@ -449,7 +450,7 @@ npm run test:e2e     # real app in headless Chromium/Chrome
 | `demo-data.test.js` | `demo-courses.json`: clean and valid values, real courses from the course list, GPA rules, feature coverage, expected statistics |
 | `table-view.test.js` | search, filters, "(empty)", problems only, sort order (numbers, grades, text, empty last, stable) |
 | `conversion.test.js` | effective values, virtual credits (lower, equal, higher, 0, blank or non-numeric converted credit), GPA flag unchanged by a converted level, totals and GPA weighting |
-| `yearly-credits.test.js` | the 8–38 limits, credits per year (fixture, dropped and yearless courses, converted and virtual credits), above/below/at the limits, only the added years, the warning text |
+| `yearly-credits.test.js` | the 8–38 limits, credits per year (fixture, dropped and yearless courses, actual credit only: converted and virtual credits ignored), above/below/at the limits, only the added years, the warning text |
 | `store.test.js` | lists, events and their reasons, duplicates, `registerQueue` skipping |
 | `file-io.test.js` | array / single / wrapper formats, non-object entries, UTF-8 BOM, invalid JSON, no courses |
 | `utils.test.js` | `groupBy`, `sumCredits`, `sumVirtualCredits`, `sumTotalCredits`, `percent`, `naturalCompare`, `uniqueSorted`, `escHtml`, `cell` |
