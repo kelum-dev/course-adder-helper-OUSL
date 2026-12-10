@@ -1071,6 +1071,47 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       assert.match(s.toast.text, /AGM3263/);
     });
 
+    test('adding a course that takes a year above 38 credits warns, and the user may continue', async () => {
+      const s = await page.run(async t => {
+        // 7 × 6 = 42 credits would be needed; 6 × 6 = 36 is still fine.
+        for (const code of ['AGM4367', 'CVM4402', 'EEI3266', 'EEI3269', 'EEI3346', 'EEI3372']) {
+          await t.submitAdd({ 'course-code': code, name: code, credit: '6', 'year-taken': '2026' });
+        }
+        const quietUpTo36 = __t.confirms.length;
+        __t.confirmAnswer = false;
+        await t.submitAdd({ 'course-code': 'EEI4267', name: 'C7', credit: '6', 'year-taken': '2026' });
+        const cancelled = { rows: t.dataRows('queueTable').length, formKept: t.$('add-course-code').value };
+        __t.confirmAnswer = true;
+        t.$('addCourseForm').requestSubmit();
+        await t.sleep(30);
+        return { quietUpTo36, cancelled, rows: t.dataRows('queueTable').length, asked: __t.confirms };
+      });
+      assert.equal(s.quietUpTo36, 0, 'no warning while the year stays within 38, nor for the minimum');
+      assert.deepEqual(s.cancelled, { rows: 6, formKept: 'EEI4267' });
+      assert.equal(s.rows, 7);
+      assert.equal(s.asked.length, 2);
+      assert.match(s.asked[0], /2026: 42 credits, above the maximum of 38/);
+    });
+
+    test('Register All warns about a year below 8 credits, and the user may continue', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data); // 2026 already has 9 credits; 2025 has 3 (+4 dropped)
+        await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX', credit: '3', 'year-taken': '2025' });
+        await t.submitAdd({ 'course-code': 'EEI4360', name: 'DS', credit: '3', 'year-taken': '2026' });
+        __t.confirmAnswer = false;
+        t.$('btnRegisterAll').click();
+        const cancelled = { reg: t.dataRows('registeredTable').length, queue: t.dataRows('queueTable').length };
+        __t.confirmAnswer = true;
+        t.$('btnRegisterAll').click();
+        return { cancelled, reg: t.dataRows('registeredTable').length, asked: __t.confirms };
+      }, FIXTURE);
+      assert.deepEqual(s.cancelled, { reg: 9, queue: 2 });
+      assert.equal(s.reg, 11);
+      assert.equal(s.asked.length, 2);
+      assert.match(s.asked[0], /2025: 6 credits, below the minimum of 8/);
+      assert.doesNotMatch(s.asked[0], /2026/, '2026 has 12 credits, within the limits');
+    });
+
     test('Register All works without an uploaded file', async () => {
       const s = await page.run(async t => {
         await t.submitAdd({ 'course-code': 'EEI4361', name: 'UX' });

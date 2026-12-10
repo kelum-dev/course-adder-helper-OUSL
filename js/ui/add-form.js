@@ -6,6 +6,7 @@ import { COURSE_FIELDS } from '../core/config.js';
 import { deriveFromCode, isBlank, normalizeCourse, suggestGpaIncluded } from '../core/course.js';
 import { LEVEL3_GPA_WARNING, isLevel3MarkedForGpa } from '../core/gpa.js';
 import * as store from '../core/store.js';
+import { yearlyCreditIssues, yearlyCreditWarning } from '../core/yearly-credits.js';
 import { $, escHtml } from '../utils/dom.js';
 import { attachAutocomplete } from './autocomplete.js';
 import { linkTypeToCategory, readFormValues, renderFormGroup } from './field-controls.js';
@@ -103,6 +104,12 @@ function submit() {
       && !confirm(`${code} is not in the predefined course list.\nAdd it anyway?`)) {
     return;
   }
+
+  // Only the maximum here: a year's first courses are always below the minimum.
+  // The minimum is checked when the queue is registered.
+  const registeredAndQueued = Object.values(store.SOURCES).flatMap(store.getCourses);
+  const issues = yearlyCreditIssues(registeredAndQueued, [course], { checkMin: false });
+  if (issues.length > 0 && !confirm(yearlyCreditWarning(issues, 'Add it to the queue'))) return;
 
   store.addToQueue(course);
   clearForm();

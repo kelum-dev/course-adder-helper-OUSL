@@ -8,6 +8,8 @@ export const PREDEFINED_DB_URL = 'data/courses-db.json';
 /** Sample registered courses for visitors and manual testing ("Load Demo Data" button). */
 export const DEMO_DATA_URL = 'data/demo-courses.json';
 export const DEFAULT_TARGET_CREDITS = 125;
+/** Recommended credits per academic year (`year-taken`). Outside it the app warns; it doesn't block. */
+export const YEARLY_CREDIT_LIMITS = Object.freeze({ min: 8, max: 38 });
 
 /** Course type code (3rd character of the course code) → category name. */
 export const TYPE_CODES = Object.freeze({
