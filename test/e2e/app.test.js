@@ -187,9 +187,56 @@ describe('Course Adder Helper (browser)', { skip }, () => {
   /* ─────────────────────────── Registered table ─────────────────────────── */
 
   describe('registered table editing', () => {
+    test('fields are locked by default; "Allow editing" unlocks and locks them', async () => {
+      const s = await page.run(async (t, data) => {
+        await t.upload(data);
+        const fields = () => [...t.$('registeredTable').querySelectorAll('tbody [data-key]')];
+        const state = () => ({
+          box: t.$('regAllowEdit').checked,
+          disabled: fields().filter(f => f.disabled).length,
+          total: fields().length,
+        });
+        const locked = state();
+        // A locked field ignores edits.
+        t.select(t.dataRows('registeredTable')[0].querySelector('[data-key=status]'), 'In Progress');
+        const lockedProgress = t.$('progressText').textContent;
+        const buttons = t.dataRows('registeredTable')[0].querySelectorAll('[data-action]');
+        const buttonsWork = [...buttons].every(b => !b.disabled);
+
+        t.$('regAllowEdit').click();
+        const unlocked = state();
+        document.querySelector('#registeredTable [data-sort="level"]').click(); // re-render keeps the state
+        const afterSort = state();
+        t.select(t.dataRows('registeredTable')[0].querySelector('[data-key=status]'), 'In Progress');
+        const editedProgress = t.$('progressText').textContent;
+
+        t.$('regAllowEdit').click();
+        return { locked, lockedProgress, buttonsWork, unlocked, afterSort, editedProgress, relocked: state() };
+      }, FIXTURE);
+      assert.equal(s.locked.box, false, 'editing is off by default');
+      assert.ok(s.locked.total > 0);
+      assert.equal(s.locked.disabled, s.locked.total, 'every field is locked');
+      assert.match(s.lockedProgress, /^18 passed \+ 13 in progress/, 'a locked field does not change the data');
+      assert.equal(s.buttonsWork, true, 'Edit and Delete still work while locked');
+      assert.deepEqual(s.unlocked, { box: true, disabled: 0, total: s.locked.total });
+      assert.deepEqual(s.afterSort, s.unlocked);
+      assert.doesNotMatch(s.editedProgress, /^18 passed \+ 13 in progress/, 'an unlocked field edits the data');
+      assert.deepEqual(s.relocked, s.locked);
+    });
+
+    test('the queue table stays editable', async () => {
+      const s = await page.run(async t => {
+        t.tab('add');
+        await t.submitAdd({ 'course-code': 'EEI4361', name: 'User Experience Engineering' });
+        return [...t.$('queueTable').querySelectorAll('tbody [data-key]')].filter(f => f.disabled).length;
+      });
+      assert.equal(s, 0);
+    });
+
     test('inline edits update highlights, badges and statistics live', async () => {
       const s = await page.run(async (t, data) => {
         await t.upload(data);
+        t.allowEditing();
         const egap = t.dataRows('registeredTable')[8];
         t.select(egap.querySelector('[data-key=level]'), '3');
         const fixed = { missing: egap.classList.contains('hl-missing'), badge: t.$('missingCount').textContent };
@@ -206,6 +253,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     test('changing the type in the table also updates the category', async () => {
       const s = await page.run(async (t, data) => {
         await t.upload(data);
+        t.allowEditing();
         const row = t.dataRows('registeredTable')[0];
         t.select(row.querySelector('[data-key=type]'), 'X');
         return t.cellValue(row, 'category');
@@ -438,6 +486,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         document.querySelector('#registeredTable [data-sort="level"]').click();
         document.querySelector('#registeredTable [data-sort="level"]').click(); // descending
         t.select(document.querySelector(f('type')), 'I');
+        t.allowEditing();
         const first = t.dataRows('registeredTable')[0]; // EEI6366
         t.select(first.querySelector('[data-key=grade]'), 'B');
         __t.confirmAnswer = true;
@@ -695,6 +744,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
       const s = await page.run(async (t, data, warningsSrc) => {
         await t.upload(data);
         const warns = eval(warningsSrc);
+        t.allowEditing();
         const agm = t.dataRows('registeredTable')[0]; // AGM3263: level 3, B-, 2 credits
         t.select(agm.querySelector('[data-key="is-gpa-included"]'), 'Yes');
         const tableWarn = warns(t);
@@ -721,6 +771,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     test('setting level 3 on a GPA-included course in the table also warns', async () => {
       const s = await page.run(async (t, data) => {
         await t.upload(data);
+        t.allowEditing();
         const row = t.dataRows('registeredTable')[2]; // EEI4346: level 4, Yes
         t.select(row.querySelector('[data-key=level]'), '3');
         return t.toasts().filter(x => x.type === 'warn').map(x => x.text);
@@ -772,6 +823,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
     test('exports the edited registered courses with numeric fields as numbers', async () => {
       const s = await page.run(async (t, data) => {
         await t.upload(data);
+        t.allowEditing();
         t.select(t.dataRows('registeredTable')[0].querySelector('[data-key=credit]'), '4');
         t.$('btnDownload').click();
         return t.lastDownload();
@@ -1502,6 +1554,7 @@ describe('Course Adder Helper (browser)', { skip }, () => {
         t.tab('stats');
         t.select(t.$('whatIfTable').querySelector('[data-whatif="EEI6366"]'), 'C');
         // Edit another course in the registered table: the choice stays.
+        t.allowEditing();
         t.select(t.dataRows('registeredTable')[0].querySelector('[data-key=grade]'), 'A');
         const kept = t.$('whatIfTable').querySelector('[data-whatif="EEI6366"]').value;
         // EEI6366 is passed: it leaves the what-if table.

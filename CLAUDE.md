@@ -44,6 +44,7 @@ Run `npm test` before saying a change is done.
 - Unit tests: `test/unit/*.test.js`. Browser tests: `test/e2e/app.test.js`, driven by `harness.js`
   (`page.run(fn, ...args)`; helpers on `t` such as `submitAdd`, `upload`, `select`, `tab`).
 - E2E suites for the Add tab must switch to that tab first; hidden panels can't receive focus.
+- The registered table's fields are locked by default: call `t.allowEditing()` before an inline edit.
 - `harness.js` stubs `window.confirm`: set `__t.confirmAnswer`, read the messages from `__t.confirms`.
 - Course codes in e2e tests must exist in `data/courses-db.json`; other codes trigger an extra
   "not in the predefined course list" confirm. The DB's key is `code` (an alias of `course-code`).

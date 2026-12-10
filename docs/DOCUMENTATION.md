@@ -14,7 +14,7 @@ using plain HTML, CSS and JavaScript ES modules, with no framework and no
 build step. You can use it to:
 
 1. **Upload** a JSON file of registered courses.
-2. **View and edit** them in an inline-editable table, or edit every field in a popup.
+2. **View and edit** them in a table (inline editing is off until *Allow editing* is ticked), or edit every field in a popup.
 3. **Add new courses** through a form. Suggestions come from a predefined course list, and some fields fill in automatically from the course code.
 4. **Queue** new courses, see live statistics for the queue, then **register** them into the main list.
 5. **Download** the updated list as JSON.
@@ -74,9 +74,9 @@ Course Adder Helper/
 │   │   ├── tabs.js            Tab switching
 │   │   ├── toast.js           Notifications
 │   │   ├── field-controls.js  Builds inputs/selects from the schema
-│   │   ├── course-table.js    Inline-editable table (registered list and queue)
+│   │   ├── course-table.js    Inline-editable table (registered list, lockable, and queue)
 │   │   ├── registered-view.js Upload zone, registered table, download
-│   │   ├── table-toolbar.js   Search box, filter dropdowns, "Problems only" above the registered table
+│   │   ├── table-toolbar.js   Search box, filter dropdowns, "Problems only", "Allow editing" above the registered table
 │   │   ├── add-form.js        Add-course form, auto-fill, validation
 │   │   ├── autocomplete.js    Suggestion dropdown with keyboard support
 │   │   ├── queue-view.js      Queue table, live queue stats, Register/Clear
@@ -289,12 +289,12 @@ Every uploaded or predefined course is cleaned up when it's loaded:
 
 - **Upload:** click the zone, press Enter/Space on it, or drag a file onto it. If courses are already loaded, you're asked to confirm before they're replaced. You can upload the same file again.
 - **🎲 Load Demo Data:** fetches `data/demo-courses.json` (`DEMO_DATA_URL`) and loads it like an upload: it asks before replacing loaded courses, clears search, filters and sort, and shows an error toast if the file can't be fetched. Uploads and the demo share `toCourseList` (`file-io.js`). The demo is 27 real courses from the course list (2022–2026): a course with each status (Passed, In Progress, Pending, Eligible, Repeat, Not Started), two converted courses (one with a virtual credit) and one row missing its credit; it gives 62 passed + 18 in progress credits, Real GPA 3.32, Overall GPA 3.38.
-- **Table:** every visible field can be edited in place. Changing the type code also updates the category.
+- **Table:** the fields are locked (read-only, shown as plain text) by default. Ticking **✏️ Allow editing** in the toolbar unlocks every visible field for editing in place; unticking locks them again. The setting survives sorting, filtering and new uploads, and resets to locked when the page is reloaded. ✏️ Edit and 🗑 Delete always work. Changing the type code also updates the category. The queue table is always editable.
 - **Row highlighting:**
   - orange (`hl-missing`): one of `course-code`, `name`, `level`, `credit` or `status` is empty (`CRITICAL_FIELDS`)
   - green (`hl-converted`): any converted field is set
 - **Header badges:** course count, number of courses missing critical fields, number converted.
-- **Search and filters** (`table-toolbar.js`, `table-view.js`): a search box (code, name, converted code and name), dropdowns for Level, Type, Category, Credit, Semester, Status, Year Taken, Duration, Grade, GPA Included and Course Type (values present in the data, plus "(empty)"), a *Problems only* switch (orange rows) and *Clear filters*. "Showing N of M" gives the count. The toolbar is hidden when the list is empty, and a new upload clears it.
+- **Search and filters** (`table-toolbar.js`, `table-view.js`): a search box (code, name, converted code and name), dropdowns for Level, Type, Category, Credit, Semester, Status, Year Taken, Duration, Grade, GPA Included and Course Type (values present in the data, plus "(empty)"), a *Problems only* switch (orange rows), *Clear filters* and the *Allow editing* tick box. "Showing N of M" gives the count. The toolbar is hidden when the list is empty, and a new upload clears it.
 - **Sorting:** click a header to sort ascending, again for descending, a third time for the stored order. Numbers sort numerically, grades best first, empty values last.
 - Filtering and sorting only change the display: `viewIndices` returns store indices, so each row keeps its `data-index` and edits, Edit and Delete act on the right course. A row edited so it no longer matches stays until the next re-render (the table doesn't re-render on `'field'`).
 - **Row actions:** ✏️ opens the edit modal; 🗑 deletes after a confirmation.
@@ -463,7 +463,7 @@ code, for someone to review. It does not fail the run.
 ### 9.2 Browser tests (`test/e2e/`)
 
 - `harness.js` serves the project over a local `node:http` server, launches headless Chromium, and drives it over the Chrome DevTools Protocol (built-in `WebSocket`). `confirm()` and downloads are stubbed so the tests can control and inspect them.
-- `app.test.js` covers the initial state, uploading, the demo dataset, table editing, search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue (including the yearly credit warnings), the edit modal, statistics, what-if GPA, converted courses and virtual credits, and untrusted file content.
+- `app.test.js` covers the initial state, uploading, the demo dataset, table editing (locked by default, *Allow editing*), search/filter/sort of the registered table, the GPA Included rules and level-3 warnings, download, the add form and autocomplete, the queue (including the yearly credit warnings), the edit modal, statistics, what-if GPA, converted courses and virtual credits, and untrusted file content.
 - The browser is found from `CHROME_PATH`, or from `chromium-browser`, `chromium` or `google-chrome` on the PATH. If none is found, the browser tests are **skipped**.
 
 ### 9.3 Fixture

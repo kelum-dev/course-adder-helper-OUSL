@@ -1,5 +1,5 @@
 /**
- * Search box, filter dropdowns and "problems only" switch shown above a
+ * Search box, filter dropdowns, "problems only" and "allow editing" switches shown above a
  * course table. It edits a view state (see core/table-view.js) and asks
  * the table to re-render; the stored courses are never changed.
  */
@@ -29,9 +29,11 @@ function renderOptions(key, courses, selected) {
  * @param view       view state object, edited in place
  * @param getCourses () => the stored courses the table shows
  * @param onChange   () => void – re-render the table
+ * @param onEditToggle optional (on: boolean) => void; when given, an "Allow editing" tick box
+ *                   is shown, unticked by default
  * @returns {{ refresh: () => void, reset: () => void, showCount: ({ shown, total }) => void }}
  */
-export function createTableToolbar({ container, idPrefix, view, getCourses, onChange }) {
+export function createTableToolbar({ container, idPrefix, view, getCourses, onChange, onEditToggle = null }) {
   const problemsTitle = `Rows highlighted for a missing ${CRITICAL_FIELDS.map(k => FIELD_BY_KEY[k].label).join(', ')}`;
   container.innerHTML = `
     <input type="search" id="${idPrefix}Search" class="toolbar-search" placeholder="🔍 Search code or name…"
@@ -41,6 +43,9 @@ export function createTableToolbar({ container, idPrefix, view, getCourses, onCh
       <input type="checkbox" id="${idPrefix}ProblemsOnly"> ⚠️ Problems only
     </label>
     <button type="button" class="btn btn-ghost btn-sm" id="${idPrefix}ClearFilters">✖ Clear filters</button>
+    ${onEditToggle ? `<label class="toolbar-check" title="Edit fields directly in the table. ✏️ Edit and 🗑 always work.">
+      <input type="checkbox" id="${idPrefix}AllowEdit"> ✏️ Allow editing
+    </label>` : ''}
     <span class="toolbar-count" id="${idPrefix}Showing" aria-live="polite"></span>`;
 
   const search = container.querySelector(`#${idPrefix}Search`);
@@ -48,6 +53,7 @@ export function createTableToolbar({ container, idPrefix, view, getCourses, onCh
   const clear = container.querySelector(`#${idPrefix}ClearFilters`);
   const count = container.querySelector(`#${idPrefix}Showing`);
   const selects = [...container.querySelectorAll('[data-filter]')];
+  const allowEdit = container.querySelector(`#${idPrefix}AllowEdit`);
 
   function syncControls() {
     const courses = getCourses();
@@ -82,6 +88,7 @@ export function createTableToolbar({ container, idPrefix, view, getCourses, onCh
     e.target.classList.toggle('active', Boolean(e.target.value));
     changed();
   });
+  allowEdit?.addEventListener('change', () => onEditToggle(allowEdit.checked));
   clear.addEventListener('click', () => {
     Object.assign(view, { search: '', filters: {}, problemsOnly: false });
     syncControls();

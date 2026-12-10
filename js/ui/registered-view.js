@@ -118,6 +118,7 @@ export function initRegisteredView() {
     view,
     getCourses,
     onChange: () => table.render(),
+    onEditToggle: on => table.setEditable(on),
   });
 
   table = createCourseTable({
@@ -126,6 +127,7 @@ export function initRegisteredView() {
     emptyText: 'No registered courses yet. Upload a JSON file above, or register courses from the "Add Courses" tab.',
     onEdit: openEditModal,
     view,
+    lockable: true, // editing is off until "Allow editing" is ticked
     onRender: counts => {
       $('regToolbar').hidden = counts.total === 0;
       toolbar.showCount(counts);
